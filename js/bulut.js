@@ -11,6 +11,7 @@ export const durumDegisince = f => durumDinle.add(f);
 export async function bulutBaslat() {
   const a = bulutAyar();
   if (!a.url || !a.anahtar) { durumYazi = "Bağlı değil"; return null; }
+  a.url = adresTemizle(a.url);
   const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2");
   sb = createClient(a.url, a.anahtar, { auth: { persistSession: true, autoRefreshToken: true } });
   const { data } = await sb.auth.getSession();
@@ -19,7 +20,9 @@ export async function bulutBaslat() {
   bildirDurum();
   return kullanici;
 }
-export function bulutKaydetAyar(url, anahtar) { localStorage.setItem(AYAR, JSON.stringify({ url: url.trim(), anahtar: anahtar.trim() })); }
+// Adres sonuna yapıştırılan /rest/v1 gibi yolları temizle: sadece https://xxxx.supabase.co kalsın
+export function adresTemizle(url) { let u = url.trim(); if (!/^https?:\/\//.test(u)) u = "https://" + u; try { return new URL(u).origin; } catch { return u; } }
+export function bulutKaydetAyar(url, anahtar) { localStorage.setItem(AYAR, JSON.stringify({ url: adresTemizle(url), anahtar: anahtar.trim() })); }
 export async function girisYap(eposta, sifre) {
   const { data, error } = await sb.auth.signInWithPassword({ email: eposta, password: sifre });
   if (error) throw error; kullanici = data.user; durumYazi = `Bağlı: ${kullanici.email}`; bildirDurum(); return kullanici;
