@@ -1,0 +1,39 @@
+// TCGCSV (TCGplayer gunluk dokum) -> uygulamanin kullandigi kompakt Pokemon indeksi
+// Cikti: data/index.json  [ [id, ad, grupId, numara, nadirlik, tip(c/s), piyasaFiyati, enDusuk] ... ]
+//        data/groups.json { grupId: [ad, kisaltma, yayinTarihi] }
+import { writeFileSync, mkdirSync } from "node:fs";
+const CAT = 3; // Pokemon (English)
+const UA = { headers: { "User-Agent": "hugolizm-panel/1.0" } };
+async function al(url, deneme = 6) {
+  for (let i = 0; i < deneme; i++) {
+    try { const r = await fetch(url, UA); if (r.ok) return await r.json(); } catch {}
+    await new Promise(r => setTimeout(r, 1500 * (i + 1)));
+  }
+  throw new Error("alinamadi " + url);
+}
+const gruplar = (await al(`https://tcgcsv.com/tcgplayer/${CAT}/groups`)).results;
+const G = {}, index = [];
+let n = 0;
+for (const g of gruplar) {
+  G[g.groupId] = [g.name, g.abbreviation || "", (g.publishedOn || "").slice(0, 10)];
+  const [urunler, fiyatlar] = await Promise.all([al(`https://tcgcsv.com/tcgplayer/${CAT}/${g.groupId}/products`), al(`https://tcgcsv.com/tcgplayer/${CAT}/${g.groupId}/prices`)]);
+  const fy = {};
+  for (const f of fiyatlar.results) {
+    const e = fy[f.productId] || {};
+    const m = f.marketPrice ?? f.midPrice ?? null;
+    if (m != null && (e.m == null || m > e.m)) { e.m = m; e.l = f.lowPrice ?? null; e.t = f.subTypeName; }
+    fy[f.productId] = e;
+  }
+  for (const p of urunler.results) {
+    const ext = Object.fromEntries((p.extendedData || []).map(x => [x.name, x.value]));
+    const kart = "Number" in ext;
+    const f = fy[p.productId] || {};
+    index.push([p.productId, p.name, g.groupId, ext.Number || "", ext.Rarity || "", kart ? "c" : "s", f.m != null ? Math.round(f.m * 100) / 100 : null, f.l != null ? Math.round(f.l * 100) / 100 : null]);
+  }
+  if (++n % 20 === 0) console.log(n, "/", gruplar.length, "grup");
+}
+mkdirSync("data", { recursive: true });
+writeFileSync("data/index.json", JSON.stringify(index));
+writeFileSync("data/groups.json", JSON.stringify(G));
+writeFileSync("data/meta.json", JSON.stringify({ guncelleme: new Date().toISOString(), urun: index.length, grup: gruplar.length }));
+console.log("bitti:", index.length, "urun,", gruplar.length, "grup");
