@@ -9,3 +9,6 @@ alter table public.hugolizm_veri enable row level security;
 drop policy if exists "kendi verim" on public.hugolizm_veri;
 create policy "kendi verim" on public.hugolizm_veri
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+-- Yeni Supabase projeleri tabloya otomatik izin vermiyor: giriş yapmış kullanıcıya izin ver
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.hugolizm_veri to authenticated;

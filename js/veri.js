@@ -24,13 +24,36 @@ export function disaridan(yeni) { durum = yeni; yukle_(); localStorage.setItem(A
 function yukle_() { const b = bos(); durum.ayar = { ...b.ayar, ...(durum.ayar || {}) }; durum.kartlar ||= []; durum.sealed ||= []; }
 export const yeniId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
-export function kartEkle(k) { durum.kartlar.unshift({ id: yeniId(), olusturma: new Date().toISOString(), durum: "elimde", ...k }); kaydet(); }
-export function kartGuncelle(id, d) { const k = durum.kartlar.find(x => x.id === id); Object.assign(k, d); kaydet(); }
-export function kartSil(id) { durum.kartlar = durum.kartlar.filter(x => x.id !== id); kaydet(); }
-export function sealedEkle(s) { durum.sealed.unshift({ id: yeniId(), olusturma: new Date().toISOString(), acilan: 0, satislar: [], ...s }); kaydet(); }
-export function sealedGuncelle(id, d) { const s = durum.sealed.find(x => x.id === id); Object.assign(s, d); kaydet(); }
-export function sealedSil(id) { durum.sealed = durum.sealed.filter(x => x.id !== id); kaydet(); }
-export function ayarGuncelle(d) { Object.assign(durum.ayar, d); kaydet(); }
+const simdi = () => new Date().toISOString();
+const sil = (liste, id) => { durum.silinen ||= {}; durum.silinen[id] = simdi(); return durum[liste].filter(x => x.id !== id); };
+export function kartEkle(k) { const t = simdi(); durum.kartlar.unshift({ id: yeniId(), olusturma: t, g: t, durum: "elimde", ...k }); kaydet(); }
+export function kartGuncelle(id, d) { const k = durum.kartlar.find(x => x.id === id); Object.assign(k, d, { g: simdi() }); kaydet(); }
+export function kartSil(id) { durum.kartlar = sil("kartlar", id); kaydet(); }
+export function sealedEkle(s) { const t = simdi(); durum.sealed.unshift({ id: yeniId(), olusturma: t, g: t, acilan: 0, satislar: [], ...s }); kaydet(); }
+export function sealedGuncelle(id, d) { const s = durum.sealed.find(x => x.id === id); Object.assign(s, d, { g: simdi() }); kaydet(); }
+export function sealedSil(id) { durum.sealed = sil("sealed", id); kaydet(); }
+export function ayarGuncelle(d) { Object.assign(durum.ayar, d); durum.ayarG = simdi(); kaydet(); }
+
+// İki cihazın verisini kayıt kayıt birleştir: her kayıtta en son değişen kazanır, silinenler silinmiş kalır.
+// Dönen değer: yerelde değişiklik oldu mu, buluta yazmak gerekiyor mu
+export function birlestir(uzak) {
+  if (!uzak) return { yerelDegisti: false, yazGerek: true };
+  const zaman = x => x.g || x.olusturma || "";
+  const sln = { ...(uzak.silinen || {}), ...(durum.silinen || {}) };
+  for (const [id, t] of Object.entries(uzak.silinen || {})) if (!durum.silinen?.[id] || durum.silinen[id] < t) sln[id] = t;
+  const once = JSON.stringify([durum.kartlar, durum.sealed, durum.ayar]);
+  const birles = (a, b) => {
+    const m = new Map();
+    for (const x of [...(b || []), ...(a || [])]) { const v = m.get(x.id); if (!v || zaman(x) > zaman(v)) m.set(x.id, x); }
+    return [...m.values()].filter(x => !(sln[x.id] && sln[x.id] >= zaman(x))).sort((x, y) => (y.olusturma || "").localeCompare(x.olusturma || ""));
+  };
+  durum.kartlar = birles(durum.kartlar, uzak.kartlar); durum.sealed = birles(durum.sealed, uzak.sealed); durum.silinen = sln;
+  if ((uzak.ayarG || "") > (durum.ayarG || "")) { durum.ayar = { ...durum.ayar, ...uzak.ayar }; durum.ayarG = uzak.ayarG; }
+  const sonra = JSON.stringify([durum.kartlar, durum.sealed, durum.ayar]);
+  const uzakHali = JSON.stringify([birles(uzak.kartlar, []), birles(uzak.sealed, []), uzak.ayar]);
+  localStorage.setItem(ANAHTAR, JSON.stringify(durum));
+  return { yerelDegisti: once !== sonra, yazGerek: sonra !== uzakHali || JSON.stringify(uzak.silinen || {}) !== JSON.stringify(sln) };
+}
 
 export function yedekIndir() {
   const blob = new Blob([JSON.stringify(durum, null, 1)], { type: "application/json" });

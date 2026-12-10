@@ -154,13 +154,20 @@ async function bulutTikla(id) {
     if (id === "sb-sifirla") { localStorage.removeItem("hugolizm-bulut"); location.reload(); }
   } catch (er) { alert("Bulut: " + (er.message || er)); }
 }
-// açılışta / girişte: hangisi daha yeniyse onu kullan
+// açılışta, girişte ve düzenli aralıklarla: buluttakiyle kayıt kayıt birleştir
+let senkronda = false;
 async function senkronBasla() {
-  const uzak = await B.bulutOku(); const yerel = V.veri();
-  if (uzak?.veri && (!yerel.guncelleme || new Date(uzak.veri.guncelleme || uzak.guncelleme) > new Date(yerel.guncelleme))) { V.disaridan(uzak.veri); ciz(); }
-  else B.bulutaYaz(V.veri());
+  if (senkronda || !B.bulutDurum().bagli) return; senkronda = true;
+  try {
+    const uzak = await B.bulutOku();
+    const r = V.birlestir(uzak?.veri || null);
+    if (r.yerelDegisti) ciz();
+    if (r.yazGerek) B.bulutaYaz(V.veri(), true);
+  } finally { senkronda = false; }
 }
-window.addEventListener("focus", () => { if (B.bulutDurum().bagli) senkronBasla(); });
+window.addEventListener("focus", () => senkronBasla());
+document.addEventListener("visibilitychange", () => { if (!document.hidden) senkronBasla(); });
+setInterval(() => { if (!document.hidden) senkronBasla(); }, 30000);
 $("#sayfa").addEventListener("input", e => { if (e.target.id === "kart-ara") { filtre.kartArama = e.target.value; const pos = e.target.selectionStart; ciz(); const i = $("#kart-ara"); i.focus(); i.setSelectionRange(pos, pos); } });
 $("#sayfa").addEventListener("change", async e => { if (e.target.id === "yedek-yukle" && e.target.files[0]) { try { await V.yedekYukle(e.target.files[0]); bildir("Yedek yüklendi"); } catch (er) { alert(er.message); } } });
 

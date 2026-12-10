@@ -42,12 +42,12 @@ export async function bulutOku() {
 }
 let zamanlayici = null;
 // yereldeki her değişiklikten sonra (1,5 sn bekleyip) buluta yaz
-export function bulutaYaz(veri) {
+export function bulutaYaz(veri, hemen = false) {
   if (!sb || !kullanici) return;
   clearTimeout(zamanlayici);
   zamanlayici = setTimeout(async () => {
     const { error } = await sb.from("hugolizm_veri").upsert({ user_id: kullanici.id, veri, guncelleme: new Date().toISOString() });
     if (error) { sonHata = error.message; durumYazi = "Senkron hatası"; } else { sonHata = null; durumYazi = `Senkron ✓ ${new Date().toLocaleTimeString("tr-TR")}`; }
     bildirDurum();
-  }, 1500);
+  }, hemen ? 0 : 1500);
 }
