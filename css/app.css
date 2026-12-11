@@ -131,3 +131,4 @@ table.degisim td { padding: 12px 6px; border-bottom: 1px solid #222; vertical-al
 table.degisim tr:last-child td { border-bottom: 0; }
 .soluk { color: var(--soluk); font-size: 12px; }
 .altnav button { font-size: 10px; }
+.para-btn { font-weight: 800; background: #fff; color: #000; border-color: #fff; }
