@@ -24,21 +24,32 @@ const cv = (t, p, kurAn) => (t == null ? null : MOD === "TRY" ? tlYap(t, p, kurA
 const pv = usd => (usd == null ? null : MOD === "TRY" ? usd * guncelKur() : usd);
 const fP = n => (MOD === "TRY" ? fTL(n) : fUSD(n));
 const fDiger = n => (n == null ? "—" : MOD === "TRY" ? fUSD(n / guncelKur()) : fTL(n * guncelKur()));
+// ---------- portföyler (binder/dosya). "hepsi" = tüm portföyler birlikte
+let PF = localStorage.getItem("hugolizm-portfoy") || "hepsi";
+const portfoyler = () => (V.veri().ayar.portfoyler?.length ? V.veri().ayar.portfoyler : ["Ana portföy"]);
+const pfAd = x => (x.portfoy && portfoyler().includes(x.portfoy) ? x.portfoy : portfoyler()[0]);
+const pfIcinde = x => PF === "hepsi" || pfAd(x) === PF;
+const kartlarF = () => V.veri().kartlar.filter(pfIcinde);
+const sealedF = () => V.veri().sealed.filter(pfIcinde);
+function pfBar() {
+  const l = portfoyler(); if (l.length < 2 && PF === "hepsi") return `<div class="chip-sira pf-sira"><span class="pf-etiket">Portföy:</span><button class="chip aktif">${esc(l[0])}</button><button class="chip" data-git-ayar="1">＋ Yeni portföy</button></div>`;
+  return `<div class="chip-sira pf-sira"><span class="pf-etiket">Portföy:</span><button class="chip ${PF === "hepsi" ? "aktif" : ""}" data-pf="hepsi">Tümü</button>${l.map(x => `<button class="chip ${PF === x ? "aktif" : ""}" data-pf="${esc(x)}">${esc(x)}</button>`).join("")}</div>`;
+}
 function kartHesap(k) {
   const u = K.urun(k.urunId);
   const adet = Number(k.adet || 1);
   const piyasaUSD = k.elleDeger != null && k.elleDeger !== "" ? Number(k.elleDeger) : u?.piyasa ?? null;
-  const maliyetTL = cv(Number(k.alisFiyat || 0), k.alisPara, k.alisKur) * adet;
+  const maliyetTL = k.maliyetYok ? null : cv(Number(k.alisFiyat || 0), k.alisPara, k.alisKur) * adet;
   const degerTL = piyasaUSD != null ? pv(piyasaUSD) * adet : null;
   const satisTL = k.durum === "satildi" && k.satis ? cv(Number(k.satis.fiyat || 0), k.satis.para, k.satis.kur) : null;
-  return { u, adet, piyasaUSD, maliyetTL, degerTL, satisTL, karTL: k.durum === "satildi" ? satisTL - maliyetTL : degerTL != null ? degerTL - maliyetTL : null };
+  return { u, adet, piyasaUSD, maliyetTL, degerTL, satisTL, karTL: maliyetTL == null ? null : k.durum === "satildi" ? satisTL - maliyetTL : degerTL != null ? degerTL - maliyetTL : null };
 }
 function sealedHesap(s) {
   const u = K.urun(s.urunId);
   const adet = Number(s.adet || 0), acilan = Number(s.acilan || 0);
   const satilan = (s.satislar || []).reduce((t, x) => t + Number(x.adet || 0), 0);
   const kalan = Math.max(0, adet - acilan - satilan);
-  const maliyetTL = cv(Number(s.birimFiyat || 0), s.alisPara, s.alisKur) * adet;
+  const maliyetTL = s.maliyetYok ? null : cv(Number(s.birimFiyat || 0), s.alisPara, s.alisKur) * adet;
   const satisTL = (s.satislar || []).reduce((t, x) => t + cv(Number(x.fiyat || 0), x.para, x.kur), 0);
   const piyasaUSD = s.elleDeger != null && s.elleDeger !== "" ? Number(s.elleDeger) : u?.piyasa ?? null;
   const kalanDegerTL = piyasaUSD != null ? pv(piyasaUSD) * kalan : null;
@@ -49,10 +60,10 @@ function karHtml(n) { if (n == null || isNaN(n)) return `<span class="kar">—</
 // ---------- sayfalar
 // ---------- koleksiyon: elimdeki her şey (kart + açılmamış kapalı ürün)
 function eldekiler() {
-  const d = V.veri(), l = [];
-  for (const k of d.kartlar) if (k.durum !== "satildi") l.push({ id: k.urunId, adet: Number(k.adet || 1), elle: k.elleDeger != null && k.elleDeger !== "" ? Number(k.elleDeger) : null, ad: k.ad, tip: "kart", kayit: k.id });
-  for (const s of d.sealed) { const h = sealedHesap(s); if (h.kalan > 0) l.push({ id: s.urunId, adet: h.kalan, elle: s.elleDeger != null && s.elleDeger !== "" ? Number(s.elleDeger) : null, ad: s.ad, tip: "sealed", kayit: s.id }); }
-  return l;
+  const l = [];
+  for (const k of kartlarF()) if (k.durum !== "satildi") l.push({ fiyatsiz: !!k.maliyetYok, id: k.urunId, adet: Number(k.adet || 1), elle: k.elleDeger != null && k.elleDeger !== "" ? Number(k.elleDeger) : null, ad: k.ad, tip: "kart", kayit: k.id });
+  for (const s of sealedF()) { const h = sealedHesap(s); if (h.kalan > 0) l.push({ fiyatsiz: !!s.maliyetYok, id: s.urunId, adet: h.kalan, elle: s.elleDeger != null && s.elleDeger !== "" ? Number(s.elleDeger) : null, ad: s.ad, tip: "sealed", kayit: s.id }); }
+  return filtre.kolMod === "fiyatsiz" ? l.filter(x => x.fiyatsiz) : l;
 }
 const pct = (a, b) => (b ? ((a - b) / b) * 100 : null);
 function degisimHtml(fark, yuzde) {
@@ -79,7 +90,11 @@ async function kolDoldur() {
     if (n === 7) hafta = f;
   }
   let hareket = "";
-  if (hafta) {
+  if (filtre.kolMod === "fiyatsiz") {
+    const t30 = await G.enYakin(G.gunOnce(30)); const f30 = t30 ? await G.gun(t30, ids) : new Map();
+    const h = el.map(x => { const eski = x.elle ?? f30.get(x.id); const yeni = simdi(x); return { ...x, deger: yeni * x.adet, fark: eski == null ? null : (yeni - eski) * x.adet, yuzde: eski ? pct(yeni, eski) : null }; }).sort((a, b) => b.deger - a.deger);
+    hareket = `<h2>Uzun vade kalemlerin (son ~30 gün)</h2>` + h.map(x => `<button class="liste-satir" ${x.tip === "kart" ? `data-kart="${x.kayit}"` : `data-sealed="${x.kayit}"`}><img src="${K.resim(x.id)}" loading="lazy" alt=""><div class="orta"><b>${esc(K.urun(x.id)?.ad || x.ad)}</b><span>${x.adet} adet • değer ${fP(pv(x.deger))}</span></div><div class="sag">${degisimHtml(x.fark, x.yuzde)}</div></button>`).join("");
+  } else if (hafta) {
     const h = el.map(x => { const eski = x.elle ?? hafta.get(x.id); const yeni = simdi(x); return { ...x, fark: eski == null ? null : (yeni - eski) * x.adet, yuzde: eski ? pct(yeni, eski) : null }; }).filter(x => x.fark).sort((a, b) => Math.abs(b.fark) - Math.abs(a.fark)).slice(0, 6);
     hareket = h.length ? `<h2>Son 7 günde en çok değişenler</h2>` + h.map(x => `<button class="liste-satir" ${x.tip === "kart" ? `data-kart="${x.kayit}"` : `data-sealed="${x.kayit}"`}><img src="${K.resim(x.id)}" loading="lazy" alt=""><div class="orta"><b>${esc(K.urun(x.id)?.ad || x.ad)}</b><span>${x.adet} adet • şimdi ${fP(pv(simdi(x)))}</span></div><div class="sag">${degisimHtml(x.fark, x.yuzde)}</div></button>`).join("") : "";
   }
@@ -93,26 +108,28 @@ const SAYFALAR = {
     const usdDeger = el.reduce((t, x) => t + (x.elle ?? K.urun(x.id)?.piyasa ?? 0) * x.adet, 0);
     const kartAdet = el.filter(x => x.tip === "kart").reduce((t, x) => t + x.adet, 0), sAdet = el.filter(x => x.tip === "sealed").reduce((t, x) => t + x.adet, 0);
     return `
-    <div class="istat-grid"><div class="istat buyuk"><div class="baslik">Koleksiyonumun değeri</div><div class="deger">${fP(pv(usdDeger))}</div><div class="alt">${fDiger(pv(usdDeger))} • ${kartAdet} kart + ${sAdet} kapalı ürün</div></div></div>
+    <div class="chip-sira"><button class="chip ${filtre.kolMod !== "fiyatsiz" ? "aktif" : ""}" data-filtre="kolMod" data-deger="hepsi">Tüm koleksiyon</button><button class="chip ${filtre.kolMod === "fiyatsiz" ? "aktif" : ""}" data-filtre="kolMod" data-deger="fiyatsiz">Uzun vade (fiyatsız)</button></div>
+    <div class="istat-grid"><div class="istat buyuk"><div class="baslik">${filtre.kolMod === "fiyatsiz" ? "Uzun vade kalemlerinin değeri" : "Koleksiyonumun değeri"}</div><div class="deger">${fP(pv(usdDeger))}</div><div class="alt">${fDiger(pv(usdDeger))} • ${kartAdet} kart + ${sAdet} kapalı ürün</div></div></div>
     <h2>Değer nasıl değişti?</h2>
-    ${el.length ? `<div id="kol-tablo"><div class="yukleniyor">Geçmiş fiyatlar yükleniyor…</div></div>` : `<div class="bos"><big>◆</big>Koleksiyonunda henüz bir şey yok.<br>＋ ile kart ya da kapalı ürün ekle.</div>`}`;
+    ${el.length ? `<div id="kol-tablo"><div class="yukleniyor">Geçmiş fiyatlar yükleniyor…</div></div>` : `<div class="bos"><big>◆</big>${filtre.kolMod === "fiyatsiz" ? "Fiyatsız (uzun vade) kalemin yok.<br>Eklerken “Alış fiyatını bilmiyorum” kutusunu işaretle." : "Koleksiyonunda henüz bir şey yok.<br>＋ ile kart ya da kapalı ürün ekle."}</div>`}`;
   },
   ozet() {
-    const d = V.veri();
-    let maliyet = 0, deger = 0, gercek = 0, elimde = 0, satildi = 0;
-    const tum = d.kartlar.map(k => ({ k, h: kartHesap(k) }));
+    const KF = kartlarF(), SF = sealedF();
+    let maliyet = 0, deger = 0, gercek = 0, elimde = 0, satildi = 0, fzDeger = 0, fzAdet = 0;
+    const tum = KF.map(k => ({ k, h: kartHesap(k) }));
     for (const { k, h } of tum) {
       if (k.durum === "satildi") { satildi += h.adet; gercek += h.karTL || 0; }
+      else if (h.maliyetTL == null) { elimde += h.adet; fzAdet += h.adet; fzDeger += h.degerTL || 0; }
       else { elimde += h.adet; maliyet += h.maliyetTL; deger += h.degerTL ?? h.maliyetTL; }
     }
     let sMal = 0, sSat = 0, sDeger = 0, sAdet = 0, sAcilan = 0, sSatilan = 0, sKalan = 0;
-    for (const s of d.sealed) { const h = sealedHesap(s); sMal += h.maliyetTL; sSat += h.satisTL; sDeger += h.kalanDegerTL || 0; sAdet += h.adet; sAcilan += h.acilan; sSatilan += h.satilan; sKalan += h.kalan; }
-    const portfoy = deger + sDeger, kagit = deger - maliyet;
+    for (const s of SF) { const h = sealedHesap(s); if (h.maliyetTL == null) { fzAdet += h.kalan; fzDeger += h.kalanDegerTL || 0; sDeger -= h.kalanDegerTL || 0; } sMal += h.maliyetTL || 0; sSat += h.satisTL; sDeger += h.kalanDegerTL || 0; sAdet += h.adet; sAcilan += h.acilan; sSatilan += h.satilan; sKalan += h.kalan; }
+    const portfoy = deger + sDeger + fzDeger, kagit = deger - maliyet;
     const enDegerli = tum.filter(x => x.k.durum !== "satildi" && x.h.degerTL != null).sort((a, b) => b.h.degerTL - a.h.degerTL).slice(0, 5);
     // aylık harcama
     const ay = {};
-    for (const { k, h } of tum) { const m = (k.alisTarih || k.olusturma || "").slice(0, 7); if (m) ay[m] = (ay[m] || 0) + h.maliyetTL; }
-    for (const s of d.sealed) { const m = (s.alisTarih || s.olusturma || "").slice(0, 7); if (m) ay[m] = (ay[m] || 0) + sealedHesap(s).maliyetTL; }
+    for (const { k, h } of tum) { const m = (k.alisTarih || k.olusturma || "").slice(0, 7); if (m && h.maliyetTL) ay[m] = (ay[m] || 0) + h.maliyetTL; }
+    for (const s of SF) { const m = (s.alisTarih || s.olusturma || "").slice(0, 7); const mt = sealedHesap(s).maliyetTL; if (m && mt) ay[m] = (ay[m] || 0) + mt; }
     const aylar = Object.keys(ay).sort().slice(-6);
     const mx = Math.max(1, ...aylar.map(a => ay[a]));
     const grafik = aylar.length ? `<svg viewBox="0 0 ${aylar.length * 60} 160">${aylar.map((a, i) => { const h = 120 * ay[a] / mx; return `<rect x="${i * 60 + 12}" y="${130 - h}" width="36" height="${h}" rx="6" fill="${i === aylar.length - 1 ? "#e3350d" : "#e8e8e8"}"/><text x="${i * 60 + 30}" y="150" fill="#9a9a9a" font-size="11" text-anchor="middle">${a.slice(5)}/${a.slice(2, 4)}</text>`; }).join("")}</svg>` : `<div class="yukleniyor">Henüz harcama yok</div>`;
@@ -121,8 +138,9 @@ const SAYFALAR = {
       <div class="istat buyuk"><div class="baslik">Portföy değeri</div><div class="deger">${fP(portfoy)}</div><div class="alt">${fDiger(portfoy)} • elindeki kartlar + açılmamış ürünler</div></div>
       <div class="istat buyuk"><div class="baslik">Kâğıt üzerindeki kâr (kartlar)</div><div class="deger ${kagit >= 0 ? "arti" : "eksi"}">${kagit >= 0 ? "+" : ""}${fP(kagit)}</div><div class="alt">Maliyet ${fP(maliyet)} → değer ${fP(deger)}</div></div>
       <div class="istat"><div class="baslik">Gerçekleşen kâr</div><div class="deger ${gercek + sSat - 0 >= 0 ? "arti" : "eksi"}">${fP(gercek)}</div><div class="alt">${satildi} kart satıldı</div></div>
-      <div class="istat"><div class="baslik">Elimdeki kart</div><div class="deger">${elimde}</div><div class="alt">${d.kartlar.length} kayıt</div></div>
+      <div class="istat"><div class="baslik">Elimdeki kart</div><div class="deger">${elimde}</div><div class="alt">${KF.length} kayıt</div></div>
       <div class="istat"><div class="baslik">Kapalı ürüne harcanan</div><div class="deger">${fP(sMal)}</div><div class="alt">Satıştan dönen ${fP(sSat)}</div></div>
+      ${fzAdet ? `<div class="istat"><div class="baslik">Uzun vade (fiyatsız)</div><div class="deger">${fP(fzDeger)}</div><div class="alt">${fzAdet} adet • kâra dahil değil</div></div>` : ""}
       <div class="istat"><div class="baslik">Kapalı ürün adet</div><div class="deger">${sAdet}</div><div class="alt">${sAcilan} açıldı • ${sKalan} duruyor • ${sSatilan} satıldı</div></div>
     </div>
     <h2>En değerli kartların</h2>
@@ -132,7 +150,7 @@ const SAYFALAR = {
   kartlar() {
     const d = V.veri();
     const q = filtre.kartArama.toLocaleLowerCase("tr");
-    const liste = d.kartlar.filter(k => (filtre.kartDurum === "hepsi" || k.durum === filtre.kartDurum) && (filtre.kartKonum === "hepsi" || k.konum === filtre.kartKonum) && (!q || `${k.ad} ${k.set} ${k.not || ""}`.toLocaleLowerCase("tr").includes(q)));
+    const liste = kartlarF().filter(k => (filtre.kartDurum === "hepsi" || k.durum === filtre.kartDurum) && (filtre.kartKonum === "hepsi" || k.konum === filtre.kartKonum) && (!q || `${k.ad} ${k.set} ${k.not || ""}`.toLocaleLowerCase("tr").includes(q)));
     const chip = (alan, deger, ad) => `<button class="chip ${filtre[alan] === deger ? "aktif" : ""}" data-filtre="${alan}" data-deger="${esc(deger)}">${esc(ad)}</button>`;
     return `
     <div class="arama"><input id="kart-ara" placeholder="Kartlarımda ara…" value="${esc(filtre.kartArama)}"></div>
@@ -140,14 +158,13 @@ const SAYFALAR = {
     <div class="chip-sira">${chip("kartKonum", "hepsi", "Tüm konumlar")}${d.ayar.konumlar.map(x => chip("kartKonum", x, x)).join("")}</div>
     ${liste.length ? `<div class="kart-grid">${liste.map(k => { const h = kartHesap(k); return `
       <button class="kutu" data-kart="${k.id}">
-        <div class="resim" style="background-image:url('${K.resim(k.urunId)}')">${k.durum === "satildi" ? `<span class="rozet satildi">SATILDI</span>` : k.konum ? `<span class="rozet">${esc(k.konum)}</span>` : ""}</div>
+        <div class="resim" style="background-image:url('${K.resim(k.urunId)}')">${k.durum === "satildi" ? `<span class="rozet satildi">SATILDI</span>` : k.maliyetYok ? `<span class="rozet">UZUN VADE</span>` : k.konum ? `<span class="rozet">${esc(k.konum)}</span>` : ""}</div>
         <div class="bilgi"><div class="ad">${esc(h.u?.ad || k.ad)}${h.adet > 1 ? ` ×${h.adet}` : ""}</div><div class="set">${esc(h.u?.set || k.set || "")}</div>
         <div class="fiyat-sira"><span class="fiyat">${k.durum === "satildi" ? fP(h.satisTL) : fP(h.degerTL)}</span>${karHtml(h.karTL)}</div></div>
       </button>`; }).join("")}</div>` : `<div class="bos"><big>🔍</big>Bu filtrede kart yok.</div>`}`;
   },
   sealed() {
-    const d = V.veri();
-    const liste = d.sealed.filter(s => { const h = sealedHesap(s); return filtre.sealedDurum === "hepsi" || (filtre.sealedDurum === "duran" ? h.kalan > 0 : h.kalan === 0); });
+    const liste = sealedF().filter(s => { const h = sealedHesap(s); return filtre.sealedDurum === "hepsi" || (filtre.sealedDurum === "duran" ? h.kalan > 0 : h.kalan === 0); });
     const chip = (deger, ad) => `<button class="chip ${filtre.sealedDurum === deger ? "aktif" : ""}" data-filtre="sealedDurum" data-deger="${deger}">${ad}</button>`;
     return `
     <div class="chip-sira">${chip("hepsi", "Hepsi")}${chip("duran", "Elimde duran")}${chip("biten", "Bitenler")}</div>
@@ -157,7 +174,7 @@ const SAYFALAR = {
         <div class="bilgi"><div class="ad">${esc(h.u?.ad || s.ad)}</div><div class="set">${esc(h.u?.set || s.set || "")}</div>
         <div class="bar"><i class="ac" style="width:${p(h.acilan)}%"></i><i class="sat" style="width:${p(h.satilan)}%"></i><i class="tut" style="width:${p(h.kalan)}%"></i></div>
         <div class="efsane"><span><b style="background:#fff"></b>${h.acilan} açıldı</span><span><b style="background:#e3350d"></b>${h.satilan} satıldı</span><span><b style="background:#777"></b>${h.kalan} duruyor</span></div>
-        <div class="fiyat-sira"><span class="fiyat">${fP(h.maliyetTL)}</span><span class="kar" style="color:#9a9a9a">harcandı</span></div></div>
+        <div class="fiyat-sira">${h.maliyetTL == null ? `<span class="fiyat">${fP(h.kalanDegerTL)}</span><span class="kar" style="color:#9a9a9a">uzun vade</span>` : `<span class="fiyat">${fP(h.maliyetTL)}</span><span class="kar" style="color:#9a9a9a">harcandı</span>`}</div></div>
       </button>`; }).join("")}</div>` : `<div class="bos"><big>📦</big>Kapalı ürün eklemedin.<br>＋ butonundan “Kapalı ürün” seç.</div>`}`;
   },
   ayarlar() {
@@ -166,6 +183,9 @@ const SAYFALAR = {
     <h2>Döviz kuru</h2>
     <div class="istat"><div class="baslik">USD / TRY</div><div class="deger">${guncelKur().toFixed(2)} ₺</div><div class="alt">${kb?.kaynak || ""} • ${kb ? new Date(kb.tarih).toLocaleString("tr-TR") : ""}</div></div>
     <label>Kuru elle sabitle (boş bırak = otomatik)</label><input id="kur-elle" inputmode="decimal" placeholder="örn. 42,50" value="${d.ayar.kurElle ?? ""}">
+    <h2>Portföyler</h2>
+    <label>Binder / dosya / portföy adları (virgülle ayır)</label><textarea id="portfoyler" rows="2">${esc(portfoyler().join(", "))}</textarea>
+    <p class="ipucu">Üstteki “Portföy” şeridinden tek tek ya da “Tümü” seçerek bakabilirsin. Bir portföyü silersen içindeki kayıtlar ilk portföye geçer.</p>
     <h2>Konumlar</h2>
     <label>Kartların durduğu yerler (virgülle ayır)</label><textarea id="konumlar" rows="2">${esc(d.ayar.konumlar.join(", "))}</textarea>
     <button class="btn ana tam" id="ayar-kaydet">Kaydet</button>
@@ -178,25 +198,31 @@ const SAYFALAR = {
       : `<div class="btn-sira"><button class="btn" id="sb-simdi">Şimdi senkronla</button><button class="btn tehlike" id="sb-cikis">Çıkış yap</button></div>`}
     <h2>Yedek</h2>
     <div class="btn-sira"><button class="btn" id="yedek-indir">⬇ Yedek indir</button><label class="btn" style="margin:0;text-transform:none;letter-spacing:0;color:inherit;font-size:inherit">⬆ Yedek yükle<input type="file" id="yedek-yukle" accept="application/json" hidden></label></div>
-    <p class="ipucu">Veriler bu cihazda da saklanır; bulut bağlıysa her değişiklik otomatik buluta yazılır.</p>`;
+    <p class="ipucu">Veriler bu cihazda da saklanır; bulut bağlıysa her değişiklik otomatik buluta yazılır.</p>
+    <h2>Uygulama</h2>
+    <div class="istat"><div class="baslik">Sürüm</div><div class="deger" style="font-size:18px">${SURUM}</div><div class="alt">Yeni sürüm gelmiyorsa aşağıdaki butona bas (verilerin silinmez).</div></div>
+    <button class="btn tam" id="guncelle-zorla">⟳ Güncellemeyi zorla</button>`;
   },
 };
 
 function ciz() {
-  $("#sayfa").innerHTML = SAYFALAR[aktifSayfa]();
+  $("#sayfa").innerHTML = (aktifSayfa !== "ayarlar" ? pfBar() : "") + SAYFALAR[aktifSayfa]();
   if (aktifSayfa === "koleksiyon") kolDoldur();
   document.querySelectorAll(".altnav button").forEach(b => b.classList.toggle("aktif", b.dataset.git === aktifSayfa));
-  const kb = kurBilgi(); $("#kur-etiket").textContent = `1 $ = ${guncelKur().toFixed(2)} ₺ • ${V.veri().kartlar.length} kart, ${V.veri().sealed.length} kapalı ürün`;
+  const kb = kurBilgi(); $("#kur-etiket").textContent = `1 $ = ${guncelKur().toFixed(2)} ₺ • ${PF === "hepsi" ? "Tüm portföyler" : PF} • ${kartlarF().length} kart, ${sealedF().length} kapalı ürün`;
 }
 document.querySelectorAll(".altnav button").forEach(b => b.addEventListener("click", () => { aktifSayfa = b.dataset.git; ciz(); window.scrollTo(0, 0); }));
 
 $("#sayfa").addEventListener("click", e => {
   const f = e.target.closest("[data-filtre]"); if (f) { filtre[f.dataset.filtre] = f.dataset.deger; ciz(); return; }
+  const pf = e.target.closest("[data-pf]"); if (pf) { PF = pf.dataset.pf; localStorage.setItem("hugolizm-portfoy", PF); ciz(); return; }
+  if (e.target.closest("[data-git-ayar]")) { aktifSayfa = "ayarlar"; ciz(); setTimeout(() => $("#portfoyler")?.focus(), 100); return; }
+  if (e.target.id === "guncelle-zorla") { guncellemeyiZorla(); return; }
   const k = e.target.closest("[data-kart]"); if (k) return kartDetay(k.dataset.kart);
   const s = e.target.closest("[data-sealed]"); if (s) return sealedDetay(s.dataset.sealed);
   if (e.target.id === "ayar-kaydet") {
     const kurElle = $("#kur-elle").value.trim().replace(",", ".");
-    V.ayarGuncelle({ kurElle: kurElle ? Number(kurElle) : null, konumlar: $("#konumlar").value.split(",").map(x => x.trim()).filter(Boolean) });
+    V.ayarGuncelle({ portfoyler: $("#portfoyler").value.split(",").map(x => x.trim()).filter(Boolean), kurElle: kurElle ? Number(kurElle) : null, konumlar: $("#konumlar").value.split(",").map(x => x.trim()).filter(Boolean) });
     kurYukle(V.veri().ayar.kurElle).then(() => { ciz(); bildir("Ayarlar kaydedildi"); });
   }
   if (e.target.id === "yedek-indir") V.yedekIndir();
@@ -228,6 +254,12 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) senk
 setInterval(() => { if (!document.hidden) senkronBasla(); }, 30000);
 $("#sayfa").addEventListener("input", e => { if (e.target.id === "kart-ara") { filtre.kartArama = e.target.value; const pos = e.target.selectionStart; ciz(); const i = $("#kart-ara"); i.focus(); i.setSelectionRange(pos, pos); } });
 $("#sayfa").addEventListener("change", async e => { if (e.target.id === "yedek-yukle" && e.target.files[0]) { try { await V.yedekYukle(e.target.files[0]); bildir("Yedek yüklendi"); } catch (er) { alert(er.message); } } });
+
+async function guncellemeyiZorla() {
+  try { const r = await navigator.serviceWorker?.getRegistrations(); for (const x of r || []) await x.unregister(); for (const k of await caches.keys()) if (k !== "hugolizm-resim") await caches.delete(k); } catch {}
+  location.reload();
+}
+const SURUM = "v9 • 11 Aralık 2026";
 
 // ---------- ekleme akışı
 $("#fab").addEventListener("click", () => ekleAc());
@@ -302,13 +334,16 @@ function kartForm(id, u, ses) {
     <label>Para birimi</label>${paraSecHtml("alis", k?.alisPara || ses?.para || "USD")}
     <div class="iki"><div><label>Alış tarihi</label><input id="f-tarih" type="date" value="${k?.alisTarih || bugun()}"></div><div><label>Konum</label><select id="f-konum">${d.ayar.konumlar.map(x => `<option ${k?.konum === x ? "selected" : ""}>${esc(x)}</option>`).join("")}</select></div></div>
     <div class="iki"><div><label>Kondisyon / Grade</label><select id="f-kond">${["Raw (NM)", "Raw (LP)", "Raw (MP)", "PSA 10", "PSA 9", "CGC 10", "CGC 9.5", "BGS 10", "Diğer"].map(x => `<option ${k?.kondisyon === x ? "selected" : ""}>${x}</option>`).join("")}</select></div><div><label>Nereden alındı</label><input id="f-yer" value="${esc(k?.alisYeri || "")}" placeholder="Cardmarket, takas…"></div></div>
+    <label class="onay"><input type="checkbox" id="f-fiyatsiz" ${k?.maliyetYok ? "checked" : ""}> Alış fiyatını bilmiyorum (uzun vade takip — kâra dahil edilmez)</label>
+    <label>Portföy</label><select id="f-pf">${portfoyler().map(x => `<option ${(k ? pfAd(k) : PF !== "hepsi" ? PF : portfoyler()[0]) === x ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>
     <label>Değeri elle gir ($, boş = otomatik)</label><input id="f-elle" inputmode="decimal" value="${k?.elleDeger ?? ""}" placeholder="Grade'li kartlarda kendi değerini yaz">
     <label>Not</label><input id="f-not" value="${esc(k?.not || "")}">
     <button class="btn ana tam" id="f-kaydet">${k ? "Kaydet" : "Ekle"}</button>`, kok => {
     paraBagla(kok);
     $("#f-kaydet", kok).addEventListener("click", () => {
       const para = paraOku(kok, "alis");
-      const veri = { urunId: u.id, ad: u.ad, set: u.set, alisFiyat: sayi($("#f-fiyat", kok).value) || 0, alisPara: para, alisKur: k?.alisKur && k.alisPara === para ? k.alisKur : guncelKur(), adet: Math.max(1, sayi($("#f-adet", kok).value) || 1), alisTarih: $("#f-tarih", kok).value, konum: $("#f-konum", kok).value, kondisyon: $("#f-kond", kok).value, alisYeri: $("#f-yer", kok).value, elleDeger: sayi($("#f-elle", kok).value), not: $("#f-not", kok).value };
+      const fz = $("#f-fiyatsiz", kok).checked;
+      const veri = { urunId: u.id, ad: u.ad, set: u.set, maliyetYok: fz, portfoy: $("#f-pf", kok).value, alisFiyat: fz ? null : sayi($("#f-fiyat", kok).value) || 0, alisPara: para, alisKur: k?.alisKur && k.alisPara === para ? k.alisKur : guncelKur(), adet: Math.max(1, sayi($("#f-adet", kok).value) || 1), alisTarih: $("#f-tarih", kok).value, konum: $("#f-konum", kok).value, kondisyon: $("#f-kond", kok).value, alisYeri: $("#f-yer", kok).value, elleDeger: sayi($("#f-elle", kok).value), not: $("#f-not", kok).value };
       k ? V.kartGuncelle(k.id, veri) : V.kartEkle(veri);
       sheetKapat(); aktifSayfa = "kartlar"; filtre.kartDurum = "elimde"; ciz(); bildir(k ? "Kart güncellendi" : "Kart eklendi ✓");
     });
@@ -319,7 +354,8 @@ function kartDetay(id) {
   const s = k.satis;
   sheetAc(`
     <div class="detay-ust"><img src="${K.resim(k.urunId, true)}" alt=""><div class="bilgi"><b>${esc(u.ad)}</b><span>${esc(u.set)}${u.nadirlik ? " • " + esc(u.nadirlik) : ""}</span><span>${esc(k.kondisyon || "")} • ${esc(k.konum || "")}</span></div></div>
-    <div class="satir-bilgi"><span>Alış</span><b>${k.alisPara === "USD" ? fUSD(k.alisFiyat) + " ≈ " : ""}${fP(cv(k.alisFiyat, k.alisPara, k.alisKur))}${h.adet > 1 ? ` ×${h.adet}` : ""}</b></div>
+    <div class="satir-bilgi"><span>Alış</span><b>${k.maliyetYok ? "Bilinmiyor (uzun vade)" : `${k.alisPara === "USD" ? fUSD(k.alisFiyat) + " ≈ " : ""}${fP(cv(k.alisFiyat, k.alisPara, k.alisKur))}`}${h.adet > 1 ? ` ×${h.adet}` : ""}</b></div>
+    <div class="satir-bilgi"><span>Portföy</span><b>${esc(pfAd(k))}</b></div>
     <div class="satir-bilgi"><span>Alış tarihi</span><b>${esc(k.alisTarih || "—")}</b></div>
     <div class="satir-bilgi"><span>Güncel piyasa (TCGplayer)</span><b>${fUSD(h.piyasaUSD)} ≈ ${fTL(h.piyasaUSD * guncelKur())}</b></div>
     ${s ? `<div class="satir-bilgi"><span>Satış</span><b>${s.para === "USD" ? fUSD(s.fiyat) + " ≈ " : ""}${fP(h.satisTL)} • ${esc(s.tarih)}</b></div><div class="satir-bilgi"><span>Nereye</span><b>${esc(s.yer || "—")}</b></div>` : ""}
@@ -354,12 +390,15 @@ function sealedForm(id, u, ses) {
     <div class="uc"><div><label>Birim alış fiyatı</label><input id="f-fiyat" inputmode="decimal" value="${s?.birimFiyat ?? ses?.fiyat ?? ""}" placeholder="0"></div><div><label>Adet</label><input id="f-adet" inputmode="numeric" value="${s?.adet ?? ses?.adet ?? 1}"></div></div>
     <label>Para birimi</label>${paraSecHtml("alis", s?.alisPara || ses?.para || "TRY")}
     <div class="iki"><div><label>Alış tarihi</label><input id="f-tarih" type="date" value="${s?.alisTarih || bugun()}"></div><div><label>Nereden</label><input id="f-yer" value="${esc(s?.alisYeri || "")}" placeholder="Mağaza, site…"></div></div>
+    <label class="onay"><input type="checkbox" id="f-fiyatsiz" ${s?.maliyetYok ? "checked" : ""}> Alış fiyatını bilmiyorum (uzun vade takip — kâra dahil edilmez)</label>
+    <label>Portföy</label><select id="f-pf">${portfoyler().map(x => `<option ${(s ? pfAd(s) : PF !== "hepsi" ? PF : portfoyler()[0]) === x ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>
     <label>Not</label><input id="f-not" value="${esc(s?.not || "")}">
     <button class="btn ana tam" id="f-kaydet">${s ? "Kaydet" : "Ekle"}</button>`, kok => {
     paraBagla(kok);
     $("#f-kaydet", kok).addEventListener("click", () => {
       const para = paraOku(kok, "alis");
-      const veri = { urunId: u.id, ad: u.ad, set: u.set, birimFiyat: sayi($("#f-fiyat", kok).value) || 0, alisPara: para, alisKur: s?.alisKur && s.alisPara === para ? s.alisKur : guncelKur(), adet: Math.max(1, sayi($("#f-adet", kok).value) || 1), alisTarih: $("#f-tarih", kok).value, alisYeri: $("#f-yer", kok).value, not: $("#f-not", kok).value };
+      const fz = $("#f-fiyatsiz", kok).checked;
+      const veri = { urunId: u.id, ad: u.ad, set: u.set, maliyetYok: fz, portfoy: $("#f-pf", kok).value, birimFiyat: fz ? null : sayi($("#f-fiyat", kok).value) || 0, alisPara: para, alisKur: s?.alisKur && s.alisPara === para ? s.alisKur : guncelKur(), adet: Math.max(1, sayi($("#f-adet", kok).value) || 1), alisTarih: $("#f-tarih", kok).value, alisYeri: $("#f-yer", kok).value, not: $("#f-not", kok).value };
       s ? V.sealedGuncelle(s.id, veri) : V.sealedEkle(veri);
       sheetKapat(); aktifSayfa = "sealed"; ciz(); bildir(s ? "Güncellendi" : "Kapalı ürün eklendi ✓");
     });
@@ -370,11 +409,12 @@ function sealedDetay(id) {
   sheetAc(`
     <div class="detay-ust"><img class="sealed-img" src="${K.resim(s.urunId, true)}" alt=""><div class="bilgi"><b>${esc(u.ad)}</b><span>${esc(u.set)}</span><span>${h.adet} adet alındı • ${esc(s.alisTarih || "")}</span></div></div>
     <div class="istat-grid" style="margin-top:12px"><div class="istat"><div class="baslik">Açılan</div><div class="deger">${h.acilan}</div></div><div class="istat"><div class="baslik">Duran</div><div class="deger">${h.kalan}</div></div><div class="istat"><div class="baslik">Satılan</div><div class="deger">${h.satilan}</div></div><div class="istat"><div class="baslik">Duranların değeri</div><div class="deger" style="font-size:18px">${fP(h.kalanDegerTL)}</div></div></div>
-    <div class="satir-bilgi"><span>Toplam harcama</span><b>${fP(h.maliyetTL)}</b></div>
-    <div class="satir-bilgi"><span>Birim alış</span><b>${s.alisPara === "USD" ? fUSD(s.birimFiyat) + " ≈ " : ""}${fP(cv(s.birimFiyat, s.alisPara, s.alisKur))}</b></div>
+    <div class="satir-bilgi"><span>Portföy</span><b>${esc(pfAd(s))}</b></div>
+    ${s.maliyetYok ? `<div class="satir-bilgi"><span>Alış</span><b>Bilinmiyor (uzun vade)</b></div>` : `<div class="satir-bilgi"><span>Toplam harcama</span><b>${fP(h.maliyetTL)}</b></div>
+    <div class="satir-bilgi"><span>Birim alış</span><b>${s.alisPara === "USD" ? fUSD(s.birimFiyat) + " ≈ " : ""}${fP(cv(s.birimFiyat, s.alisPara, s.alisKur))}</b></div>`}
     <div class="satir-bilgi"><span>Güncel piyasa (birim)</span><b>${fUSD(h.piyasaUSD)} ≈ ${fTL(h.piyasaUSD * guncelKur())}</b></div>
     <div class="satir-bilgi"><span>Satıştan dönen</span><b>${fP(h.satisTL)}</b></div>
-    ${(s.satislar || []).map(x => `<div class="satir-bilgi"><span>• ${esc(x.tarih)} ${esc(x.yer || "")}</span><b>${x.adet} adet • ${x.para === "USD" ? fUSD(x.fiyat) : fP(x.fiyat)}</b></div>`).join("")}
+    ${(s.satislar || []).map(x => `<div class="satir-bilgi"><span>• ${esc(x.tarih)} ${esc(x.yer || "")}</span><b>${x.adet} adet • ${x.para === "USD" ? fUSD(x.fiyat) : fTL(x.fiyat)}</b></div>`).join("")}
     <div class="btn-sira"><button class="btn ana" id="d-ac" ${h.kalan ? "" : "disabled"}>✂ 1 tane açtım</button><button class="btn" id="d-sat" ${h.kalan ? "" : "disabled"}>💸 Sattım</button></div>
     <div class="btn-sira"><button class="btn" id="d-geri" ${h.acilan ? "" : "disabled"}>Açmayı geri al</button><button class="btn" id="d-duzenle">Düzenle</button><a class="btn" href="${K.tcgLink(s.urunId)}" target="_blank" rel="noopener">TCGplayer ↗</a></div>
     <button class="btn tehlike tam" id="d-sil">Sil</button>`, kok => {
@@ -398,5 +438,9 @@ $("#btn-yenile").addEventListener("click", async () => { localStorage.removeItem
   $("#sayfa").innerHTML = `<div class="yukleniyor">Kart kataloğu yükleniyor…</div>`;
   await Promise.all([kurYukle(V.veri().ayar.kurElle), K.katalogYukle()]);
   ciz();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => r.update()).catch(() => {});
+    let yenilendi = false; // yeni sürüm devreye girince bir kez yenile
+    navigator.serviceWorker.addEventListener("controllerchange", () => { if (!yenilendi) { yenilendi = true; location.reload(); } });
+  }
 })();
