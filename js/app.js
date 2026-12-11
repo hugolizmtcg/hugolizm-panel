@@ -3,6 +3,7 @@ import * as K from "./katalog.js";
 import { kurYukle, guncelKur, kurBilgi, fTL, fUSD, tlYap } from "./kur.js";
 import { dinle, cozumle, sesVar } from "./ses.js";
 import * as B from "./bulut.js";
+import { kartiOku } from "./tara.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -177,22 +178,54 @@ function ekleAc(tip = "kart", onSorgu = "") {
   sheetAc(`
     <h3>Yeni ekle</h3>
     <div class="para-sec" id="tip-sec"><button data-tip="kart" class="${tip === "kart" ? "aktif" : ""}">🃏 Tekli kart</button><button data-tip="sealed" class="${tip === "sealed" ? "aktif" : ""}">📦 Kapalı ürün</button></div>
+    <div class="chip-sira" id="dil-sec" style="margin-top:10px"><button class="chip aktif" data-dil="hepsi">Tüm diller</button><button class="chip" data-dil="EN">İngilizce</button><button class="chip" data-dil="JP">Japonca</button></div>
     <div class="arama" style="margin-top:12px"><input id="katalog-ara" placeholder="${tip === "kart" ? "örn. 151 charizard ex 199" : "örn. prismatic elite trainer box"}" value="${esc(onSorgu)}" autocomplete="off"><button class="mik" id="mik" title="Sesle söyle">🎤</button></div>
+    <label class="btn tam tara-btn" id="tara-lbl" style="margin-top:10px;text-transform:none;letter-spacing:0;color:inherit;font-size:15px">📷 Kartı kamerayla tara (beta)<input type="file" id="tara-dosya" accept="image/*" capture="environment" hidden></label>
     <p class="ipucu" id="ses-ipucu">${sesVar() ? "🎤 Mikrofona bas ve söyle: “151 Charizard ex 199, 85 dolara aldım”" : "İpucu: klavyedeki mikrofonla da yazdırabilirsin."}</p>
     <div id="sonuclar" class="sonuc-grid"></div>`, kok => {
-    let aktifTip = tip, sesVerisi = null;
+    let aktifTip = tip, sesVerisi = null, aktifDil = "hepsi";
     const ara = () => {
       const q = $("#katalog-ara", kok).value;
-      const r = K.ara(q, aktifTip, 30);
-      $("#sonuclar", kok).innerHTML = !q.trim() ? "" : r.length ? r.map(u => `<button class="sonuc ${u.tip === "sealed" ? "sealed" : ""}" data-sec="${u.id}"><img src="${K.resim(u.id)}" loading="lazy" alt=""><div><b>${esc(u.ad)}</b>${esc(u.setKisa || u.set)}<br><em>${u.piyasa != null ? fUSD(u.piyasa) : "fiyat yok"}</em></div></button>`).join("") : `<div class="yukleniyor" style="grid-column:1/-1">Sonuç yok. Daha kısa yaz ya da set adını ekle.</div>`;
+      const r = K.ara(q, aktifTip, 30, aktifDil);
+      $("#sonuclar", kok).innerHTML = !q.trim() ? "" : r.length ? r.map(u => `<button class="sonuc ${u.tip === "sealed" ? "sealed" : ""}" data-sec="${u.id}"><img src="${K.resim(u.id)}" loading="lazy" alt=""><div><b>${esc(u.ad)}</b>${u.dil === "JP" ? "🇯🇵 " : ""}${esc(u.setKisa || u.set)}<br><em>${u.piyasa != null ? fUSD(u.piyasa) : "fiyat yok"}</em></div></button>`).join("") : `<div class="yukleniyor" style="grid-column:1/-1">Sonuç yok. Daha kısa yaz ya da set adını ekle.</div>`;
     };
     $("#katalog-ara", kok).addEventListener("input", ara);
+    kok.querySelectorAll("[data-dil]").forEach(b => b.addEventListener("click", () => { aktifDil = b.dataset.dil; kok.querySelectorAll("[data-dil]").forEach(x => x.classList.toggle("aktif", x === b)); ara(); }));
     kok.querySelectorAll("[data-tip]").forEach(b => b.addEventListener("click", () => { aktifTip = b.dataset.tip; kok.querySelectorAll("[data-tip]").forEach(x => x.classList.toggle("aktif", x === b)); ara(); }));
     $("#mik", kok).addEventListener("click", () => {
       const m = $("#mik", kok); m.classList.add("dinliyor"); $("#ses-ipucu", kok).textContent = "Dinliyorum…";
       dinle(metin => { sesVerisi = cozumle(metin); $("#katalog-ara", kok).value = sesVerisi.sorgu; $("#ses-ipucu", kok).textContent = `Duyduğum: “${metin}”${sesVerisi.fiyat ? ` • fiyat ${sesVerisi.fiyat} ${sesVerisi.para === "TRY" ? "TL" : "$"}` : ""}`; ara(); }, () => m.classList.remove("dinliyor"));
     });
-    $("#sonuclar", kok).addEventListener("click", e => { const b = e.target.closest("[data-sec]"); if (b) { const u = K.urun(b.dataset.sec); u.tip === "kart" ? kartForm(null, u, sesVerisi) : sealedForm(null, u, sesVerisi); } });
+    $("#tara-dosya", kok).addEventListener("change", async e => {
+      const f = e.target.files[0]; if (!f) return;
+      const ip = $("#ses-ipucu", kok); const sn = $("#sonuclar", kok);
+      sn.innerHTML = `<div class="yukleniyor" style="grid-column:1/-1">📷 Kart okunuyor… (ilk seferde birkaç saniye sürebilir)</div>`;
+      try {
+        const r = await kartiOku(f, (d, o) => { ip.textContent = `Okunuyor: ${d}${o ? " %" + Math.round(o * 100) : ""}`; });
+        let bulunan = K.taramadanBul(r.harfler, r.numaralar, 12);
+        if (!bulunan.length && r.kelimeler.length) bulunan = K.ara(r.kelimeler.slice(0, 3).join(" "), "kart", 12);
+        const tekil = [...new Map(bulunan.sort((a, b) => (b.puan || 0) - (a.puan || 0)).map(u => [u.id, u])).values()].slice(0, 12);
+        aktifTip = "kart"; kok.querySelectorAll("[data-tip]").forEach(x => x.classList.toggle("aktif", x.dataset.tip === "kart"));
+        if (tekil.length) $("#katalog-ara", kok).value = tekil[0].ad.replace(/ - .*$/, "").replace(/\s*\(.*?\)/g, "");
+        ip.textContent = tekil.length ? `📷 Tanınan kart: ${tekil[0].ad.replace(/ - .*$/, "")}. Doğru olanı seç ya da aramaya set adı/numara ekleyip daralt (örn. "151 199").` : "Kart tanınamadı. Kartı yakından, düz ve ışıkta çek ya da adını yaz.";
+        sn.innerHTML = tekil.length ? tekil.map(u => `<button class="sonuc" data-sec="${u.id}"><img src="${K.resim(u.id)}" loading="lazy" alt=""><div><b>${esc(u.ad)}</b>${u.dil === "JP" ? "🇯🇵 " : ""}${esc(u.setKisa || u.set)}<br><em>${u.piyasa != null ? fUSD(u.piyasa) : "fiyat yok"}</em></div></button>`).join("") : `<div class="yukleniyor" style="grid-column:1/-1">Eşleşen kart bulunamadı.</div>`;
+      } catch (er) { sn.innerHTML = `<div class="yukleniyor" style="grid-column:1/-1">Okuma başarısız: ${esc(er.message || er)}</div>`; }
+      e.target.value = "";
+    });
+    $("#sonuclar", kok).addEventListener("click", e => {
+      const b = e.target.closest("[data-sec]"); if (!b) return;
+      const u = K.urun(b.dataset.sec);
+      if (u.tip !== "kart") return sealedForm(null, u, sesVerisi);
+      const elimde = V.veri().kartlar.filter(k => k.urunId === u.id && k.durum !== "satildi");
+      if (!elimde.length) return kartForm(null, u, sesVerisi);
+      const toplam = elimde.reduce((t, k) => t + Number(k.adet || 1), 0);
+      sheetAc(`<div class="detay-ust"><img src="${K.resim(u.id, true)}" alt=""><div class="bilgi"><b>${esc(u.ad)}</b><span>${esc(u.set)}</span><span>Koleksiyonunda <b style="display:inline;font-size:15px">${toplam} adet</b> var.</span></div></div>
+        ${elimde.map(k => `<button class="liste-satir" data-kart="${k.id}" style="margin-top:8px"><img src="${K.resim(k.urunId)}" alt=""><div class="orta"><b>${esc(k.kondisyon || "")} • ${esc(k.konum || "")}</b><span>${esc(k.alisTarih || "")} • ${k.alisPara === "USD" ? fUSD(k.alisFiyat) : fTL(k.alisFiyat)}${Number(k.adet) > 1 ? " ×" + k.adet : ""}</span></div><div class="sag">Aç ›</div></button>`).join("")}
+        <button class="btn ana tam" id="v-yeni">＋ Yeni kopya ekle</button>`, k2 => {
+        $("#v-yeni", k2).addEventListener("click", () => kartForm(null, u, sesVerisi));
+        k2.querySelectorAll("[data-kart]").forEach(x => x.addEventListener("click", () => kartDetay(x.dataset.kart)));
+      });
+    });
     if (onSorgu) ara(); else setTimeout(() => $("#katalog-ara", kok).focus(), 250);
   });
 }

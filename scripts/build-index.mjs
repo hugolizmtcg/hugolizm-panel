@@ -2,7 +2,7 @@
 // Cikti: data/index.json  [ [id, ad, grupId, numara, nadirlik, tip(c/s), piyasaFiyati, enDusuk] ... ]
 //        data/groups.json { grupId: [ad, kisaltma, yayinTarihi] }
 import { writeFileSync, mkdirSync } from "node:fs";
-const CAT = 3; // Pokemon (English)
+const KATEGORI = [[3, "EN"], [85, "JP"]]; // TCGplayer: Pokemon (English) + Pokemon Japan
 const UA = { headers: { "User-Agent": "hugolizm-panel/1.0" } };
 async function al(url, deneme = 6) {
   for (let i = 0; i < deneme; i++) {
@@ -11,11 +11,12 @@ async function al(url, deneme = 6) {
   }
   throw new Error("alinamadi " + url);
 }
-const gruplar = (await al(`https://tcgcsv.com/tcgplayer/${CAT}/groups`)).results;
 const G = {}, index = [];
-let n = 0;
+let n = 0, toplamGrup = 0;
+for (const [CAT, DIL] of KATEGORI) {
+const gruplar = (await al(`https://tcgcsv.com/tcgplayer/${CAT}/groups`)).results; toplamGrup += gruplar.length;
 for (const g of gruplar) {
-  G[g.groupId] = [g.name, g.abbreviation || "", (g.publishedOn || "").slice(0, 10)];
+  G[g.groupId] = [g.name, g.abbreviation || "", (g.publishedOn || "").slice(0, 10), DIL];
   const [urunler, fiyatlar] = await Promise.all([al(`https://tcgcsv.com/tcgplayer/${CAT}/${g.groupId}/products`), al(`https://tcgcsv.com/tcgplayer/${CAT}/${g.groupId}/prices`)]);
   const fy = {};
   for (const f of fiyatlar.results) {
@@ -30,10 +31,11 @@ for (const g of gruplar) {
     const f = fy[p.productId] || {};
     index.push([p.productId, p.name, g.groupId, ext.Number || "", ext.Rarity || "", kart ? "c" : "s", f.m != null ? Math.round(f.m * 100) / 100 : null, f.l != null ? Math.round(f.l * 100) / 100 : null]);
   }
-  if (++n % 20 === 0) console.log(n, "/", gruplar.length, "grup");
+  if (++n % 20 === 0) console.log(DIL, n, "grup");
+}
 }
 mkdirSync("data", { recursive: true });
 writeFileSync("data/index.json", JSON.stringify(index));
 writeFileSync("data/groups.json", JSON.stringify(G));
-writeFileSync("data/meta.json", JSON.stringify({ guncelleme: new Date().toISOString(), urun: index.length, grup: gruplar.length }));
-console.log("bitti:", index.length, "urun,", gruplar.length, "grup");
+writeFileSync("data/meta.json", JSON.stringify({ guncelleme: new Date().toISOString(), urun: index.length, grup: toplamGrup }));
+console.log("bitti:", index.length, "urun,", toplamGrup, "grup");

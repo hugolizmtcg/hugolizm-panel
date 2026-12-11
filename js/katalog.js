@@ -8,7 +8,7 @@ export async function katalogYukle() {
   const [i, g, m] = await Promise.all(["data/index.json", "data/groups.json", "data/meta.json"].map(u => fetch(u).then(r => r.json())));
   IX = i; GR = g; META = m;
   IDX = new Map(IX.map(x => [x[0], x]));
-  ARAMA = IX.map(x => tr(`${x[1]} ${x[3]} ${(GR[x[2]] || [""])[0]} ${(GR[x[2]] || ["", ""])[1]}`));
+  ARAMA = IX.map(x => tr(`${x[1]} ${x[3]} ${(GR[x[2]] || [""])[0]} ${(GR[x[2]] || ["", ""])[1]} ${(GR[x[2]] || [])[3] === "JP" ? "japon japonca jp" : "ingilizce en"}`));
 }
 export const meta = () => META;
 export const hazir = () => !!IX;
@@ -17,14 +17,14 @@ export function urun(id) {
   const x = IDX && IDX.get(Number(id));
   if (!x) return null;
   const g = GR[x[2]] || ["", "", ""];
-  return { id: x[0], ad: x[1], grupId: x[2], set: g[0], setKisa: g[1], tarih: g[2], numara: x[3], nadirlik: x[4], tip: x[5] === "c" ? "kart" : "sealed", piyasa: x[6], enDusuk: x[7] };
+  return { id: x[0], ad: x[1], grupId: x[2], set: g[0], setKisa: g[1], tarih: g[2], numara: x[3], nadirlik: x[4], tip: x[5] === "c" ? "kart" : "sealed", piyasa: x[6], enDusuk: x[7], dil: g[3] || "EN" };
 }
 export const resim = (id, buyuk = false) => `https://tcgplayer-cdn.tcgplayer.com/product/${id}_${buyuk ? "in_1000x1000" : "200w"}.jpg`;
 export const pcLink = u => `https://www.pricecharting.com/search-products?type=prices&q=${encodeURIComponent(`pokemon ${u.ad.replace(/ - \d.*$/, "")} ${u.numara ? u.numara.split("/")[0] : ""} ${u.set.replace(/^[A-Z0-9]+: /, "")}`.trim())}`;
 export const tcgLink = id => `https://www.tcgplayer.com/product/${id}`;
 
 // "151 charizard ex 199" gibi serbest aramayı puanlar
-export function ara(sorgu, tip = "kart", limit = 30) {
+export function ara(sorgu, tip = "kart", limit = 30, dil = "hepsi") {
   if (!IX) return [];
   const t = tr(sorgu).split(" ").filter(Boolean);
   if (!t.length) return [];
@@ -34,6 +34,7 @@ export function ara(sorgu, tip = "kart", limit = 30) {
     const x = IX[i];
     if ((tip === "kart") !== (x[5] === "c")) continue;
     if (x[5] === "s" && /^code card/i.test(x[1])) continue;
+    if (dil !== "hepsi" && ((GR[x[2]] || [])[3] || "EN") !== dil) continue;
     const s = ARAMA[i]; let puan = 0, tamam = true;
     for (const w of t) {
       if (s.includes(w)) puan += w.length;
@@ -47,4 +48,63 @@ export function ara(sorgu, tip = "kart", limit = 30) {
   }
   sonuc.sort((a, b) => b[0] - a[0]);
   return sonuc.slice(0, limit).map(([, i]) => urun(IX[i][0]));
+}
+
+// Kamera taramasından: "199/165" numarası + okunan kelimelerle kart bul
+export function numaraIleBul(no, toplam, kelimeler = [], limit = 12) {
+  if (!IX) return [];
+  const n = String(no).replace(/^0+/, ""), t = toplam ? String(toplam).replace(/^0+/, "") : null;
+  const kel = kelimeler.map(tr).filter(w => w.length >= 3);
+  const sonuc = [];
+  for (let i = 0; i < IX.length; i++) {
+    const x = IX[i];
+    if (x[5] !== "c" || !x[3]) continue;
+    const [a, b] = x[3].split("/");
+    if ((a || "").replace(/^0+/, "") !== n) continue;
+    let puan = 10;
+    if (t && (b || "").replace(/^0+/, "") === t) puan += 30;
+    const s = ARAMA[i];
+    for (const w of kel) if (s.includes(w)) puan += 8;
+    puan += (x[6] || 0) > 0 ? Math.min(3, Math.log10(x[6] + 1)) : 0;
+    sonuc.push([puan, i]);
+  }
+  sonuc.sort((a, b) => b[0] - a[0]);
+  return sonuc.slice(0, limit).map(([p, i]) => ({ ...urun(IX[i][0]), puan: p }));
+}
+
+// OCR metninin harf dizisinde geçen kart adlarını bul (ör. "gisdcharizardx..." -> "Charizard ex")
+let ADLAR = null;
+function adIndeks() {
+  if (ADLAR) return ADLAR;
+  ADLAR = new Map();
+  for (let i = 0; i < IX.length; i++) {
+    const x = IX[i]; if (x[5] !== "c") continue;
+    const taban = x[1].replace(/\s*-\s*[^-]*$/, "").replace(/\(.*?\)/g, "").toLowerCase().normalize("NFD").replace(/[^a-z]/g, "");
+    if (taban.length < 4) continue;
+    if (!ADLAR.has(taban)) ADLAR.set(taban, []);
+    ADLAR.get(taban).push(i);
+  }
+  return ADLAR;
+}
+export function taramadanBul(harfler, numaralar = [], limit = 12) {
+  if (!IX) return [];
+  const eslesen = [];
+  for (const [taban, liste] of adIndeks()) if (harfler.includes(taban)) eslesen.push([taban, liste]);
+  eslesen.sort((a, b) => b[0].length - a[0].length);
+  const enUzun = eslesen.length ? eslesen[0][0].length : 0;
+  const adaylar = eslesen.filter(([t]) => t.length >= enUzun - 2).flatMap(([, l]) => l);
+  const sonuc = [];
+  for (const i of adaylar) {
+    const x = IX[i]; let puan = 20;
+    const [a, b] = (x[3] || "").split("/");
+    for (const n of numaralar) {
+      if ((a || "").replace(/^0+/, "") === String(n.no).replace(/^0+/, "")) { puan += 40; if ((b || "").replace(/^0+/, "") === String(n.toplam).replace(/^0+/, "")) puan += 40; }
+    }
+    puan += (x[6] || 0) > 0 ? Math.min(3, Math.log10(x[6] + 1)) : 0;
+    sonuc.push([puan, i]);
+  }
+  // numara var ama ad okunamadiysa: sadece numarayla
+  if (!sonuc.length) for (const n of numaralar.filter(n => n.no.length >= 2 && n.toplam.length >= 2)) for (const u of numaraIleBul(n.no, n.toplam, [], limit)) sonuc.push([u.puan, IX.findIndex(x => x[0] === u.id)]);
+  sonuc.sort((a, b) => b[0] - a[0]);
+  return [...new Map(sonuc.map(([p, i]) => [IX[i][0], { ...urun(IX[i][0]), puan: p }])).values()].slice(0, limit);
 }
