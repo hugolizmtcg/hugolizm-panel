@@ -2,6 +2,7 @@
 // Cikti: data/index.json  [ [id, ad, grupId, numara, nadirlik, tip(c/s), piyasaFiyati, enDusuk] ... ]
 //        data/groups.json { grupId: [ad, kisaltma, yayinTarihi] }
 import { writeFileSync, mkdirSync } from "node:fs";
+import { yaz as gecmisYaz, temizle as gecmisTemizle } from "./gecmis.mjs";
 const KATEGORI = [[3, "EN"], [85, "JP"]]; // TCGplayer: Pokemon (English) + Pokemon Japan
 const UA = { headers: { "User-Agent": "hugolizm-panel/1.0" } };
 async function al(url, deneme = 6) {
@@ -37,5 +38,8 @@ for (const g of gruplar) {
 mkdirSync("data", { recursive: true });
 writeFileSync("data/index.json", JSON.stringify(index));
 writeFileSync("data/groups.json", JSON.stringify(G));
+// bugunun fiyat anlik goruntusu (3/7/30 gun degisim icin) + 35 gunden eskileri sil
+gecmisYaz(new Date().toISOString().slice(0, 10), new Map(index.filter(x => x[6] != null).map(x => [x[0], x[6]])));
+gecmisTemizle(35);
 writeFileSync("data/meta.json", JSON.stringify({ guncelleme: new Date().toISOString(), urun: index.length, grup: toplamGrup }));
 console.log("bitti:", index.length, "urun,", toplamGrup, "grup");

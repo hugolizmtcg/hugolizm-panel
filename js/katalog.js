@@ -21,6 +21,7 @@ export function urun(id) {
 }
 export const resim = (id, buyuk = false) => `https://tcgplayer-cdn.tcgplayer.com/product/${id}_${buyuk ? "in_1000x1000" : "200w"}.jpg`;
 export const pcLink = u => `https://www.pricecharting.com/search-products?type=prices&q=${encodeURIComponent(`pokemon ${u.ad.replace(/ - \d.*$/, "")} ${u.numara ? u.numara.split("/")[0] : ""} ${u.set.replace(/^[A-Z0-9]+: /, "")}`.trim())}`;
+export const collectrLink = u => `https://app.getcollectr.com/?query=${encodeURIComponent(`${u.ad.replace(/ - .*$/, "")} ${u.set.replace(/^[A-Z0-9]+: /, "")}`.trim())}`;
 export const tcgLink = id => `https://www.tcgplayer.com/product/${id}`;
 
 // "151 charizard ex 199" gibi serbest aramayı puanlar

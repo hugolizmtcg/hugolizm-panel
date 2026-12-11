@@ -4,6 +4,7 @@ import { kurYukle, guncelKur, kurBilgi, fTL, fUSD, tlYap } from "./kur.js";
 import { dinle, cozumle, sesVar } from "./ses.js";
 import * as B from "./bulut.js";
 import { kartiOku } from "./tara.js";
+import * as G from "./gecmis.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -40,7 +41,56 @@ function sealedHesap(s) {
 function karHtml(n) { if (n == null || isNaN(n)) return `<span class="kar">—</span>`; return `<span class="kar ${n >= 0 ? "arti" : "eksi"}">${n >= 0 ? "▲" : "▼"} ${fTL(Math.abs(n))}</span>`; }
 
 // ---------- sayfalar
+// ---------- koleksiyon: elimdeki her şey (kart + açılmamış kapalı ürün)
+function eldekiler() {
+  const d = V.veri(), l = [];
+  for (const k of d.kartlar) if (k.durum !== "satildi") l.push({ id: k.urunId, adet: Number(k.adet || 1), elle: k.elleDeger != null && k.elleDeger !== "" ? Number(k.elleDeger) : null, ad: k.ad, tip: "kart", kayit: k.id });
+  for (const s of d.sealed) { const h = sealedHesap(s); if (h.kalan > 0) l.push({ id: s.urunId, adet: h.kalan, elle: s.elleDeger != null && s.elleDeger !== "" ? Number(s.elleDeger) : null, ad: s.ad, tip: "sealed", kayit: s.id }); }
+  return l;
+}
+const pct = (a, b) => (b ? ((a - b) / b) * 100 : null);
+function degisimHtml(fark, yuzde) {
+  if (fark == null || isNaN(fark)) return `<span class="kar">—</span>`;
+  const c = fark >= 0 ? "arti" : "eksi";
+  return `<span class="kar ${c}">${fark >= 0 ? "▲" : "▼"} ${fUSD(Math.abs(fark))}${yuzde != null ? ` (${fark >= 0 ? "+" : "−"}${Math.abs(yuzde).toFixed(1)}%)` : ""}</span>`;
+}
+async function kolDoldur() {
+  const kutu = document.getElementById("kol-tablo"); if (!kutu) return;
+  const el = eldekiler();
+  if (!el.length) { kutu.innerHTML = ""; return; }
+  const ids = new Set(el.map(x => x.id));
+  const simdi = x => x.elle ?? K.urun(x.id)?.piyasa ?? 0;
+  const bugunDeger = el.reduce((t, x) => t + simdi(x) * x.adet, 0);
+  const satirlar = [];
+  let hafta = null;
+  for (const n of [3, 7, 30]) {
+    const tarih = await G.enYakin(G.gunOnce(n));
+    if (!tarih) { satirlar.push(`<tr><td>${n} gün</td><td colspan="2">Veri yok</td></tr>`); continue; }
+    const f = await G.gun(tarih, ids);
+    const eski = el.reduce((t, x) => t + (x.elle ?? f.get(x.id) ?? simdi(x)) * x.adet, 0);
+    const gercekGun = Math.round((new Date(G.gunOnce(0)) - new Date(tarih)) / 864e5);
+    satirlar.push(`<tr><td><b>${n} gün</b>${gercekGun !== n ? `<br><span class="soluk">${gercekGun} gün önce</span>` : ""}</td><td>${fUSD(eski)}<br><span class="soluk">${fTL(eski * guncelKur())}</span></td><td>${degisimHtml(bugunDeger - eski, pct(bugunDeger, eski))}<br><span class="soluk">${fTL((bugunDeger - eski) * guncelKur())}</span></td></tr>`);
+    if (n === 7) hafta = f;
+  }
+  let hareket = "";
+  if (hafta) {
+    const h = el.map(x => { const eski = x.elle ?? hafta.get(x.id); const yeni = simdi(x); return { ...x, fark: eski == null ? null : (yeni - eski) * x.adet, yuzde: eski ? pct(yeni, eski) : null }; }).filter(x => x.fark).sort((a, b) => Math.abs(b.fark) - Math.abs(a.fark)).slice(0, 6);
+    hareket = h.length ? `<h2>Son 7 günde en çok değişenler</h2>` + h.map(x => `<button class="liste-satir" ${x.tip === "kart" ? `data-kart="${x.kayit}"` : `data-sealed="${x.kayit}"`}><img src="${K.resim(x.id)}" loading="lazy" alt=""><div class="orta"><b>${esc(K.urun(x.id)?.ad || x.ad)}</b><span>${x.adet} adet • şimdi ${fUSD(simdi(x))}</span></div><div class="sag">${degisimHtml(x.fark, x.yuzde)}</div></button>`).join("") : "";
+  }
+  kutu.innerHTML = `<div class="grafik" style="padding:6px 10px"><table class="degisim"><thead><tr><th>Dönem</th><th>O günkü değer</th><th>Değişim</th></tr></thead><tbody>${satirlar.join("")}</tbody></table></div>${hareket}
+    <p class="ipucu">Fiyatlar: TCGplayer piyasa fiyatı, her gün otomatik güncellenir. Değişim dolar bazındadır; TL karşılığı bugünkü kurla gösterilir. Değerini elle girdiğin kayıtlar sabit sayılır.</p>`;
+}
+
 const SAYFALAR = {
+  koleksiyon() {
+    const el = eldekiler();
+    const usdDeger = el.reduce((t, x) => t + (x.elle ?? K.urun(x.id)?.piyasa ?? 0) * x.adet, 0);
+    const kartAdet = el.filter(x => x.tip === "kart").reduce((t, x) => t + x.adet, 0), sAdet = el.filter(x => x.tip === "sealed").reduce((t, x) => t + x.adet, 0);
+    return `
+    <div class="istat-grid"><div class="istat buyuk"><div class="baslik">Koleksiyonumun değeri</div><div class="deger">${fTL(usdDeger * guncelKur())}</div><div class="alt">${fUSD(usdDeger)} • ${kartAdet} kart + ${sAdet} kapalı ürün</div></div></div>
+    <h2>Değer nasıl değişti?</h2>
+    ${el.length ? `<div id="kol-tablo"><div class="yukleniyor">Geçmiş fiyatlar yükleniyor…</div></div>` : `<div class="bos"><big>◆</big>Koleksiyonunda henüz bir şey yok.<br>＋ ile kart ya da kapalı ürün ekle.</div>`}`;
+  },
   ozet() {
     const d = V.veri();
     let maliyet = 0, deger = 0, gercek = 0, elimde = 0, satildi = 0;
@@ -128,6 +178,7 @@ const SAYFALAR = {
 
 function ciz() {
   $("#sayfa").innerHTML = SAYFALAR[aktifSayfa]();
+  if (aktifSayfa === "koleksiyon") kolDoldur();
   document.querySelectorAll(".altnav button").forEach(b => b.classList.toggle("aktif", b.dataset.git === aktifSayfa));
   const kb = kurBilgi(); $("#kur-etiket").textContent = `1 $ = ${guncelKur().toFixed(2)} ₺ • ${V.veri().kartlar.length} kart, ${V.veri().sealed.length} kapalı ürün`;
 }
@@ -268,7 +319,7 @@ function kartDetay(id) {
     ${s ? `<div class="satir-bilgi"><span>Satış</span><b>${s.para === "USD" ? fUSD(s.fiyat) + " ≈ " : ""}${fTL(h.satisTL)} • ${esc(s.tarih)}</b></div><div class="satir-bilgi"><span>Nereye</span><b>${esc(s.yer || "—")}</b></div>` : ""}
     <div class="satir-bilgi"><span>${k.durum === "satildi" ? "Kâr / zarar" : "Kâğıt üzerinde kâr"}</span><b>${karHtml(h.karTL)}</b></div>
     ${k.not ? `<div class="satir-bilgi"><span>Not</span><b>${esc(k.not)}</b></div>` : ""}
-    <div class="btn-sira"><a class="btn" href="${K.pcLink(u)}" target="_blank" rel="noopener">PriceCharting'de aç ↗</a><a class="btn" href="${K.tcgLink(k.urunId)}" target="_blank" rel="noopener">TCGplayer ↗</a></div>
+    <div class="btn-sira"><a class="btn" href="${K.pcLink(u)}" target="_blank" rel="noopener">PriceCharting ↗</a><a class="btn" href="${K.collectrLink(u)}" target="_blank" rel="noopener">Collectr ↗</a><a class="btn" href="${K.tcgLink(k.urunId)}" target="_blank" rel="noopener">TCGplayer ↗</a></div>
     <div class="btn-sira">${k.durum === "satildi" ? `<button class="btn" id="d-geri">Satışı geri al</button>` : `<button class="btn ana" id="d-sat">💸 Sattım</button>`}<button class="btn" id="d-duzenle">Düzenle</button></div>
     <button class="btn tehlike tam" id="d-sil">Sil</button>`, kok => {
     $("#d-duzenle", kok).addEventListener("click", () => kartForm(k.id));

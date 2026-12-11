@@ -1,6 +1,6 @@
 // Çevrimdışı çalışma: uygulama dosyaları önbellekte, veri dosyaları önce ağdan (güncel fiyat), yoksa önbellekten
-const SURUM = "hugolizm-v6";
-const KABUK = ["./", "index.html", "css/app.css", "js/app.js", "js/veri.js", "js/katalog.js", "js/kur.js", "js/ses.js", "js/bulut.js", "js/tara.js", "manifest.webmanifest", "icons/logo.png", "icons/icon-192.png"];
+const SURUM = "hugolizm-v7";
+const KABUK = ["./", "index.html", "css/app.css", "js/app.js", "js/veri.js", "js/katalog.js", "js/kur.js", "js/ses.js", "js/bulut.js", "js/tara.js", "js/gecmis.js", "manifest.webmanifest", "icons/logo.png", "icons/icon-192.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(SURUM).then(c => c.addAll(KABUK))); self.skipWaiting(); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== SURUM).map(x => caches.delete(x))))); self.clients.claim(); });
 self.addEventListener("fetch", e => {
