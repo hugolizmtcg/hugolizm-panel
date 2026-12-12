@@ -9,7 +9,7 @@ export function yukle() {
   try { durum = JSON.parse(localStorage.getItem(ANAHTAR)) || bos(); } catch { durum = bos(); }
   const b = bos();
   durum.ayar = { ...b.ayar, ...(durum.ayar || {}) };
-  durum.kartlar ||= []; durum.sealed ||= [];
+  durum.kartlar ||= []; durum.sealed ||= []; durum.masterler ||= [];
   return durum;
 }
 export const veri = () => durum;
@@ -21,7 +21,7 @@ function kaydet() {
 export const degisince = f => dinleyiciler.add(f);
 // buluttan gelen daha yeni veriyi uygula (tekrar buluta yazmadan)
 export function disaridan(yeni) { durum = yeni; yukle_(); localStorage.setItem(ANAHTAR, JSON.stringify(durum)); }
-function yukle_() { const b = bos(); durum.ayar = { ...b.ayar, ...(durum.ayar || {}) }; durum.kartlar ||= []; durum.sealed ||= []; }
+function yukle_() { const b = bos(); durum.ayar = { ...b.ayar, ...(durum.ayar || {}) }; durum.kartlar ||= []; durum.sealed ||= []; durum.masterler ||= []; }
 export const yeniId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 const simdi = () => new Date().toISOString();
@@ -32,6 +32,10 @@ export function kartSil(id) { durum.kartlar = sil("kartlar", id); kaydet(); }
 export function sealedEkle(s) { const t = simdi(); durum.sealed.unshift({ id: yeniId(), olusturma: t, g: t, acilan: 0, satislar: [], ...s }); kaydet(); }
 export function sealedGuncelle(id, d) { const s = durum.sealed.find(x => x.id === id); Object.assign(s, d, { g: simdi() }); kaydet(); }
 export function sealedSil(id) { durum.sealed = sil("sealed", id); kaydet(); }
+// Master setler: { id, grupId, sahip: { urunId: { v: 1|0, t: zaman } } } — kart bazında son değişiklik kazanır
+export function masterEkle(grupId) { const t = simdi(); const m = { id: yeniId(), olusturma: t, g: t, grupId, sahip: {} }; durum.masterler.unshift(m); kaydet(); return m; }
+export function masterIsaretle(id, urunId, var_) { const m = durum.masterler.find(x => x.id === id); m.sahip ||= {}; m.sahip[urunId] = { v: var_ ? 1 : 0, t: simdi() }; m.g = simdi(); kaydet(); }
+export function masterSil(id) { durum.masterler = sil("masterler", id); kaydet(); }
 export function ayarGuncelle(d) { Object.assign(durum.ayar, d); durum.ayarG = simdi(); kaydet(); }
 
 // İki cihazın verisini kayıt kayıt birleştir: her kayıtta en son değişen kazanır, silinenler silinmiş kalır.
@@ -41,16 +45,24 @@ export function birlestir(uzak) {
   const zaman = x => x.g || x.olusturma || "";
   const sln = { ...(uzak.silinen || {}), ...(durum.silinen || {}) };
   for (const [id, t] of Object.entries(uzak.silinen || {})) if (!durum.silinen?.[id] || durum.silinen[id] < t) sln[id] = t;
-  const once = JSON.stringify([durum.kartlar, durum.sealed, durum.ayar]);
+  const once = JSON.stringify([durum.kartlar, durum.sealed, durum.ayar, durum.masterler]);
   const birles = (a, b) => {
     const m = new Map();
     for (const x of [...(b || []), ...(a || [])]) { const v = m.get(x.id); if (!v || zaman(x) > zaman(v)) m.set(x.id, x); }
     return [...m.values()].filter(x => !(sln[x.id] && sln[x.id] >= zaman(x))).sort((x, y) => (y.olusturma || "").localeCompare(x.olusturma || ""));
   };
   durum.kartlar = birles(durum.kartlar, uzak.kartlar); durum.sealed = birles(durum.sealed, uzak.sealed); durum.silinen = sln;
+  // master setler: kayıt birleşir, "sahip" işaretleri kart kart en yeni olan kazanır
+  const um = new Map((uzak.masterler || []).map(x => [x.id, x]));
+  const mb = birles(durum.masterler, uzak.masterler);
+  for (const m of mb) {
+    const a = (durum.masterler || []).find(x => x.id === m.id), b = um.get(m.id);
+    if (a && b) { const sh = { ...(b.sahip || {}) }; for (const [k, v] of Object.entries(a.sahip || {})) if (!sh[k] || (v.t || "") > (sh[k].t || "")) sh[k] = v; m.sahip = sh; }
+  }
+  durum.masterler = mb;
   if ((uzak.ayarG || "") > (durum.ayarG || "")) { durum.ayar = { ...durum.ayar, ...uzak.ayar }; durum.ayarG = uzak.ayarG; }
-  const sonra = JSON.stringify([durum.kartlar, durum.sealed, durum.ayar]);
-  const uzakHali = JSON.stringify([birles(uzak.kartlar, []), birles(uzak.sealed, []), uzak.ayar]);
+  const sonra = JSON.stringify([durum.kartlar, durum.sealed, durum.ayar, durum.masterler]);
+  const uzakHali = JSON.stringify([birles(uzak.kartlar, []), birles(uzak.sealed, []), uzak.ayar, birles(uzak.masterler, [])]);
   localStorage.setItem(ANAHTAR, JSON.stringify(durum));
   return { yerelDegisti: once !== sonra, yazGerek: sonra !== uzakHali || JSON.stringify(uzak.silinen || {}) !== JSON.stringify(sln) };
 }

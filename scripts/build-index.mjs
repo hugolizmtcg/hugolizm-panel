@@ -28,7 +28,7 @@ for (const g of gruplar) {
   }
   for (const p of urunler.results) {
     const ext = Object.fromEntries((p.extendedData || []).map(x => [x.name, x.value]));
-    const kart = "Number" in ext;
+    const kart = "Number" in ext || "Rarity" in ext; // numarasiz promo/enerji kartlari da kart sayilir
     const f = fy[p.productId] || {};
     index.push([p.productId, p.name, g.groupId, ext.Number || "", ext.Rarity || "", kart ? "c" : "s", f.m != null ? Math.round(f.m * 100) / 100 : null, f.l != null ? Math.round(f.l * 100) / 100 : null]);
   }

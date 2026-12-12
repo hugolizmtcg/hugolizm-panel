@@ -12,14 +12,14 @@ export async function enYakin(tarih) {
   return s || l[0] || null;
 }
 // bir günün fiyatlarını yükle -> Map(id -> usd). Sadece istenen id'leri tutar (bellek için)
-export async function gun(tarih, istenen) {
-  const anahtar = tarih;
-  if (!onbellek.has(anahtar)) {
+export async function gun(tarih) {
+  // tüm günün fiyatlarını önbelleğe al (kart/kapalı ürün görünümleri arasında geçişte eksik kalmasın)
+  if (!onbellek.has(tarih)) {
     const j = await (await fetch(`data/gecmis/${tarih}.json`)).json();
     const m = new Map(); let id = 0;
-    for (let i = 0; i < j.d.length; i += 2) { id += j.d[i]; if (!istenen || istenen.has(id)) m.set(id, j.d[i + 1] / 100); }
-    onbellek.set(anahtar, m);
+    for (let i = 0; i < j.d.length; i += 2) { id += j.d[i]; m.set(id, j.d[i + 1] / 100); }
+    onbellek.set(tarih, m);
   }
-  return onbellek.get(anahtar);
+  return onbellek.get(tarih);
 }
 export const gunOnce = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);

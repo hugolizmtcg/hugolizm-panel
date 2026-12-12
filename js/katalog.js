@@ -109,3 +109,24 @@ export function taramadanBul(harfler, numaralar = [], limit = 12) {
   sonuc.sort((a, b) => b[0] - a[0]);
   return [...new Map(sonuc.map(([p, i]) => [IX[i][0], { ...urun(IX[i][0]), puan: p }])).values()].slice(0, limit);
 }
+
+// Master set: set (grup) listesi ve bir setin tüm kartları numara sırasıyla
+export function gruplar() {
+  if (!GR) return [];
+  return Object.entries(GR).map(([id, g]) => ({ id: Number(id), ad: g[0], kisa: g[1], tarih: g[2], dil: g[3] || "EN" })).sort((a, b) => (b.tarih || "").localeCompare(a.tarih || ""));
+}
+export function grupAra(sorgu, limit = 30) {
+  const t = tr(sorgu).split(" ").filter(Boolean);
+  const l = gruplar().filter(g => { const s = tr(`${g.ad} ${g.kisa} ${g.dil === "JP" ? "japon japonca jp" : "ingilizce en"}`); return t.every(w => s.includes(w)); });
+  // kartı olan setler (promo/sealed-only grupları ele)
+  const kartli = new Set(IX.filter(x => x[5] === "c").map(x => x[2]));
+  return l.filter(g => kartli.has(g.id)).slice(0, limit);
+}
+const numAnahtar = n => { const m = String(n || "").match(/^([A-Za-z]*)(\d+)/); return m ? [m[1] ? 1 : 0, m[1], Number(m[2])] : [2, String(n), 0]; };
+export function setKartlari(grupId) {
+  return IX.filter(x => x[2] === Number(grupId) && x[5] === "c").map(x => urun(x[0])).sort((a, b) => {
+    const x = numAnahtar(a.numara), y = numAnahtar(b.numara);
+    return x[0] - y[0] || x[1].localeCompare(y[1]) || x[2] - y[2] || a.ad.localeCompare(b.ad);
+  });
+}
+export const grup = id => { const g = GR && GR[id]; return g ? { id: Number(id), ad: g[0], kisa: g[1], tarih: g[2], dil: g[3] || "EN" } : null; };
