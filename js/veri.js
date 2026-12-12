@@ -9,7 +9,7 @@ export function yukle() {
   try { durum = JSON.parse(localStorage.getItem(ANAHTAR)) || bos(); } catch { durum = bos(); }
   const b = bos();
   durum.ayar = { ...b.ayar, ...(durum.ayar || {}) };
-  durum.kartlar ||= []; durum.sealed ||= []; durum.masterler ||= [];
+  durum.kartlar ||= []; durum.sealed ||= []; durum.masterler ||= []; durum.istekler ||= [];
   return durum;
 }
 export const veri = () => durum;
@@ -21,7 +21,7 @@ function kaydet() {
 export const degisince = f => dinleyiciler.add(f);
 // buluttan gelen daha yeni veriyi uygula (tekrar buluta yazmadan)
 export function disaridan(yeni) { durum = yeni; yukle_(); localStorage.setItem(ANAHTAR, JSON.stringify(durum)); }
-function yukle_() { const b = bos(); durum.ayar = { ...b.ayar, ...(durum.ayar || {}) }; durum.kartlar ||= []; durum.sealed ||= []; durum.masterler ||= []; }
+function yukle_() { const b = bos(); durum.ayar = { ...b.ayar, ...(durum.ayar || {}) }; durum.kartlar ||= []; durum.sealed ||= []; durum.masterler ||= []; durum.istekler ||= []; }
 export const yeniId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 const simdi = () => new Date().toISOString();
@@ -36,6 +36,10 @@ export function sealedSil(id) { durum.sealed = sil("sealed", id); kaydet(); }
 export function masterEkle(grupId) { const t = simdi(); const m = { id: yeniId(), olusturma: t, g: t, grupId, sahip: {} }; durum.masterler.unshift(m); kaydet(); return m; }
 export function masterIsaretle(id, urunId, var_) { const m = durum.masterler.find(x => x.id === id); m.sahip ||= {}; m.sahip[urunId] = { v: var_ ? 1 : 0, t: simdi() }; m.g = simdi(); kaydet(); }
 export function masterSil(id) { durum.masterler = sil("masterler", id); kaydet(); }
+// Wishlist (istek listesi): { id, urunId, tip: "kart"|"sealed", varyant, eklemeFiyat (USD), hedef (USD), not }
+export function istekEkle(x) { const t = simdi(); durum.istekler.unshift({ id: yeniId(), olusturma: t, g: t, ...x }); kaydet(); }
+export function istekGuncelle(id, d) { const x = durum.istekler.find(y => y.id === id); Object.assign(x, d, { g: simdi() }); kaydet(); }
+export function istekSil(id) { durum.istekler = sil("istekler", id); kaydet(); }
 export function ayarGuncelle(d) { Object.assign(durum.ayar, d); durum.ayarG = simdi(); kaydet(); }
 
 // İki cihazın verisini kayıt kayıt birleştir: her kayıtta en son değişen kazanır, silinenler silinmiş kalır.
@@ -45,7 +49,7 @@ export function birlestir(uzak) {
   const zaman = x => x.g || x.olusturma || "";
   const sln = { ...(uzak.silinen || {}), ...(durum.silinen || {}) };
   for (const [id, t] of Object.entries(uzak.silinen || {})) if (!durum.silinen?.[id] || durum.silinen[id] < t) sln[id] = t;
-  const once = JSON.stringify([durum.kartlar, durum.sealed, durum.ayar, durum.masterler]);
+  const once = JSON.stringify([durum.kartlar, durum.sealed, durum.ayar, durum.masterler, durum.istekler]);
   const birles = (a, b) => {
     const m = new Map();
     for (const x of [...(b || []), ...(a || [])]) { const v = m.get(x.id); if (!v || zaman(x) > zaman(v)) m.set(x.id, x); }
@@ -60,9 +64,10 @@ export function birlestir(uzak) {
     if (a && b) { const sh = { ...(b.sahip || {}) }; for (const [k, v] of Object.entries(a.sahip || {})) if (!sh[k] || (v.t || "") > (sh[k].t || "")) sh[k] = v; m.sahip = sh; }
   }
   durum.masterler = mb;
+  durum.istekler = birles(durum.istekler, uzak.istekler);
   if ((uzak.ayarG || "") > (durum.ayarG || "")) { durum.ayar = { ...durum.ayar, ...uzak.ayar }; durum.ayarG = uzak.ayarG; }
-  const sonra = JSON.stringify([durum.kartlar, durum.sealed, durum.ayar, durum.masterler]);
-  const uzakHali = JSON.stringify([birles(uzak.kartlar, []), birles(uzak.sealed, []), uzak.ayar, birles(uzak.masterler, [])]);
+  const sonra = JSON.stringify([durum.kartlar, durum.sealed, durum.ayar, durum.masterler, durum.istekler]);
+  const uzakHali = JSON.stringify([birles(uzak.kartlar, []), birles(uzak.sealed, []), uzak.ayar, birles(uzak.masterler, []), birles(uzak.istekler, [])]);
   localStorage.setItem(ANAHTAR, JSON.stringify(durum));
   return { yerelDegisti: once !== sonra, yazGerek: sonra !== uzakHali || JSON.stringify(uzak.silinen || {}) !== JSON.stringify(sln) };
 }
