@@ -226,3 +226,18 @@ button.isaret[disabled] { opacity: .8; }
 .toplu-link { display: flex; gap: 6px; flex-wrap: wrap; }
 .toplu-link .btn { padding: 6px 10px; font-size: 12px; }
 .toplu-resim .sl-kelime, .toplu-resim .sl-set { display: none; }
+/* ---------- görsel dokunuşlar (v17): hafif kırmızı ışıltı, holo çerçeve, eğilme + ışık yansıması */
+body { background: radial-gradient(1200px 600px at 85% -10%, rgba(227,53,13,.13), transparent 60%), radial-gradient(900px 500px at -10% 110%, rgba(155,89,182,.08), transparent 60%), var(--bg); background-attachment: fixed; }
+.istat.buyuk { background: linear-gradient(145deg, rgba(227,53,13,.10), rgba(255,255,255,.02) 45%), var(--kart); border-color: rgba(227,53,13,.28); }
+.istat.buyuk .deger { font-variant-numeric: tabular-nums; }
+.kutu, .master-kart { transition: transform .25s ease, box-shadow .25s ease; transform: perspective(700px) rotateX(var(--rx, 0)) rotateY(var(--ry, 0)); will-change: transform; position: relative; }
+.kutu.egik, .master-kart.egik { transition: transform .06s linear; box-shadow: 0 12px 28px rgba(0,0,0,.55); }
+.kutu::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .25s; background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgba(255,255,255,.22), transparent 45%); }
+.kutu.egik::after { opacity: 1; }
+.kutu.holo { border: 2px solid transparent; background: linear-gradient(var(--kart), var(--kart)) padding-box, linear-gradient(120deg, #2ecc71, #1abc9c, #3498db, #9b59b6, #e84393, #2ecc71) border-box; background-size: 100% 100%, 300% 300%; animation: holo-kenar 6s linear infinite; box-shadow: 0 0 18px rgba(155,89,182,.28); }
+.kutu.holo .resim::before, .kutu.holo .slab-yer::before { content: "★ TOP"; position: absolute; right: 8px; top: 8px; z-index: 2; font-size: 10px; font-weight: 900; letter-spacing: .06em; padding: 3px 7px; border-radius: 999px; color: #fff; background: linear-gradient(90deg, #9b59b6, #e84393); }
+.kutu.holo .slab-yer::before { right: 16px; top: auto; bottom: -2px; }
+.slab-pencere { position: relative; overflow: hidden; }
+.slab-pencere::after { content: ""; position: absolute; inset: -40%; pointer-events: none; background: linear-gradient(115deg, transparent 42%, rgba(255,255,255,.16) 50%, transparent 58%); animation: slab-parilti 5s ease-in-out infinite; }
+@keyframes slab-parilti { 0%, 60% { transform: translateX(-60%); } 100% { transform: translateX(60%); } }
+@media (prefers-reduced-motion: reduce) { .kutu.holo, .master-kart.tamam { animation: none; } .slab-pencere::after { display: none; } }
