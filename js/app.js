@@ -129,11 +129,13 @@ function masterListe() {
   const l = V.veri().masterler || [];
   return `
     <div class="bolum-bas"><h2>Master setlerim</h2><button class="btn ana" data-master-yeni="1">＋ Yeni master set</button></div>
-    ${l.length ? l.map(m => { const g = K.grup(m.grupId); const d = masterDurum(m); return `
-      <button class="master-kart" data-master-ac="${m.id}">
+    ${l.length ? l.map(m => ({ m, d: masterDurum(m) })).sort((x, y) => (y.d.toplam && y.d.sahipSay >= y.d.toplam) - (x.d.toplam && x.d.sahipSay >= x.d.toplam) || y.d.yuzde - x.d.yuzde).map(({ m, d }) => { const g = K.grup(m.grupId);
+      const tamam = d.toplam > 0 && d.sahipSay >= d.toplam, p = tamam ? 1 : Math.max(0, (d.yuzde - 40) / 60); return `
+      <button class="master-kart ${tamam ? "tamam" : p > 0 ? "yakin" : ""}" style="--p:${p.toFixed(2)}" data-master-ac="${m.id}">
+        ${tamam ? `<div class="tamam-rozet">🏆 MASTER TAMAMLANDI</div>` : ""}
         <div class="mk-ust"><b>${g?.dil === "JP" ? "🇯🇵 " : ""}${esc(g?.ad || "Bilinmeyen set")}</b><span>${d.sahipSay} / ${d.toplam}</span></div>
         <div class="bar buyuk-bar"><i class="ac" style="width:${d.yuzde.toFixed(1)}%"></i></div>
-        <div class="mk-alt"><span>%${d.yuzde.toFixed(1)} tamam</span><span>${d.toplam - d.sahipSay} eksik • ${fP(pv(d.eksikDeger))} tutar</span></div>
+        <div class="mk-alt"><span>%${d.yuzde.toFixed(1)} tamam</span><span>${tamam ? "Eksik yok, tebrikler!" : `${d.toplam - d.sahipSay} eksik • ${fP(pv(d.eksikDeger))} tutar`}</span></div>
       </button>`; }).join("") : `<div class="bos"><big>★</big>Henüz master set başlatmadın.<br>“＋ Yeni master set” ile set seç, sahip olduğun kartları işaretle.</div>`}`;
 }
 function masterDetay(m) {
@@ -457,7 +459,7 @@ async function guncellemeyiZorla() {
   try { const r = await navigator.serviceWorker?.getRegistrations(); for (const x of r || []) await x.unregister(); for (const k of await caches.keys()) if (k !== "hugolizm-resim") await caches.delete(k); } catch {}
   location.reload();
 }
-const SURUM = "v13 • 12 Aralık 2026";
+const SURUM = "v14 • 12 Aralık 2026";
 
 // ---------- ekleme akışı
 $("#fab").addEventListener("click", () => ekleAc());
