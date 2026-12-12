@@ -241,3 +241,5 @@ body { background: radial-gradient(1200px 600px at 85% -10%, rgba(227,53,13,.13)
 .slab-pencere::after { content: ""; position: absolute; inset: -40%; pointer-events: none; background: linear-gradient(115deg, transparent 42%, rgba(255,255,255,.16) 50%, transparent 58%); animation: slab-parilti 5s ease-in-out infinite; }
 @keyframes slab-parilti { 0%, 60% { transform: translateX(-60%); } 100% { transform: translateX(60%); } }
 @media (prefers-reduced-motion: reduce) { .kutu.holo, .master-kart.tamam { animation: none; } .slab-pencere::after { display: none; } }
+.mk-sil { position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: rgba(0,0,0,.55); border: 1px solid var(--cizgi); font-size: 15px; z-index: 2; }
+.master-kart { position: relative; } .master-kart .mk-ust { padding-right: 40px; }

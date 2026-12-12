@@ -155,6 +155,7 @@ function masterListe() {
     ${l.length ? l.map(m => ({ m, d: masterDurum(m) })).sort((x, y) => (y.d.toplam && y.d.sahipSay >= y.d.toplam) - (x.d.toplam && x.d.sahipSay >= x.d.toplam) || y.d.yuzde - x.d.yuzde).map(({ m, d }) => { const g = K.grup(m.grupId);
       const tamam = d.toplam > 0 && d.sahipSay >= d.toplam, p = tamam ? 1 : Math.max(0, (d.yuzde - 40) / 60); return `
       <button class="master-kart ${tamam ? "tamam" : p > 0 ? "yakin" : ""}" style="--p:${p.toFixed(2)}" data-master-ac="${m.id}">
+        <span class="mk-sil" data-master-sil="${m.id}" title="Seti sil">🗑</span>
         ${tamam ? `<div class="tamam-rozet">🏆 MASTER TAMAMLANDI</div>` : ""}
         <div class="mk-ust"><b>${g?.dil === "JP" ? "🇯🇵 " : ""}${esc(g?.ad || "Bilinmeyen set")}</b><span>${d.sahipSay} / ${d.toplam}</span></div>
         <div class="bar buyuk-bar"><i class="ac" style="width:${d.yuzde.toFixed(1)}%"></i></div>
@@ -167,7 +168,7 @@ function masterDetay(m) {
   const liste = mod === "cikarilan" ? d.cikarilan : d.kartlar.filter(g => mod === "hepsi" || (mod === "eksik" ? !d.sahipMi(g) : d.sahipMi(g)));
   const chip = (v, ad) => `<button class="chip ${mod === v ? "aktif" : ""}" data-filtre="masterMod" data-deger="${v}">${ad}</button>`;
   return `
-    <button class="btn" data-master-geri="1" style="margin-top:6px">‹ Master setlerim</button>
+    <div class="btn-sira" style="margin-top:6px"><button class="btn" data-master-geri="1">‹ Master setlerim</button><button class="btn tehlike" data-master-sil="${m.id}">🗑 Bu seti sil</button></div>
     <h2>${g?.dil === "JP" ? "🇯🇵 " : ""}${esc(g?.ad || "")}</h2>
     <div class="istat-grid">
       <div class="istat buyuk"><div class="baslik">İlerleme</div><div class="deger">${d.sahipSay} / ${d.toplam} <span style="font-size:18px;color:#9a9a9a">(%${d.yuzde.toFixed(1)})</span></div><div class="bar buyuk-bar"><i class="ac" style="width:${d.yuzde.toFixed(1)}%"></i></div></div>
@@ -499,11 +500,11 @@ $("#sayfa").addEventListener("click", e => {
   if (e.target.closest("[data-istek-yeni]")) return ekleAc(istekTipi(), "", "istek");
   const ia = e.target.closest("[data-istek-al]"); if (ia) return istekAldim(ia.dataset.istekAl);
   const io = e.target.closest("[data-istek-ac]"); if (io) return istekForm(io.dataset.istekAc);
+  const ms = e.target.closest("[data-master-sil]"); if (ms) { const mm_ = (V.veri().masterler || []).find(x => x.id === ms.dataset.masterSil); const ad = K.grup(mm_?.grupId)?.ad || "Bu master set"; if (confirm(`“${ad}” master seti ve işaretlerin silinsin mi?\n(Koleksiyonundaki kartlar silinmez.)`)) { V.masterSil(ms.dataset.masterSil); aktifMaster = null; ciz(); bildir("Master set silindi"); } return; }
   const ma = e.target.closest("[data-master-ac]"); if (ma) { aktifMaster = ma.dataset.masterAc; filtre.masterMod = "hepsi"; ciz(); window.scrollTo(0, 0); return; }
   if (e.target.closest("[data-master-geri]")) { aktifMaster = null; ciz(); return; }
   const mm = e.target.closest("[data-master-menu]"); if (mm) return masterMenu(mm.dataset.masterMenu);
   const mi = e.target.closest("[data-master-isaret]"); if (mi && !mi.disabled) { const m = V.veri().masterler.find(x => x.id === aktifMaster); const y = window.scrollY; { const an = mi.dataset.masterIsaret; V.masterIsaretle(m.id, an, !mi.classList.contains("var")); } ciz(); window.scrollTo(0, y); return; }
-  const ms = e.target.closest("[data-master-sil]"); if (ms) { if (confirm("Bu master set ve işaretlerin silinsin mi? (Koleksiyonundaki kartlar silinmez)")) { V.masterSil(ms.dataset.masterSil); aktifMaster = null; ciz(); } return; }
   const pf = e.target.closest("[data-pf]"); if (pf) { PF = pf.dataset.pf; localStorage.setItem("hugolizm-portfoy", PF); ciz(); return; }
   if (e.target.closest("[data-git-ayar]")) { aktifSayfa = "ayarlar"; ciz(); setTimeout(() => $("#portfoyler")?.focus(), 100); return; }
   if (e.target.id === "guncelle-zorla") { guncellemeyiZorla(); return; }
@@ -552,7 +553,7 @@ async function guncellemeyiZorla() {
   try { const r = await navigator.serviceWorker?.getRegistrations(); for (const x of r || []) await x.unregister(); for (const k of await caches.keys()) if (k !== "hugolizm-resim") await caches.delete(k); } catch {}
   location.reload();
 }
-const SURUM = "v17 • 12 Aralık 2026";
+const SURUM = "v18 • 12 Aralık 2026";
 
 // ---------- ekleme akışı
 $("#fab").addEventListener("click", () => ekleAc());
