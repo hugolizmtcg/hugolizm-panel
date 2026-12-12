@@ -13,11 +13,20 @@ export async function katalogYukle() {
 export const meta = () => META;
 export const hazir = () => !!IX;
 
+// Versiyonlar (TCGplayer alt türleri): kod -> okunur ad, sıralama
+const VAD = { N: "Normal", H: "Holo", R: "Reverse Holo", "1": "1st Edition", "1N": "1st Ed. Normal", "1H": "1st Ed. Holo", U: "Unlimited", UH: "Unlimited Holo" };
+const VSIRA = ["N", "H", "R", "1", "1N", "1H", "U", "UH"];
+function varyantlar(x) {
+  if (!x[8]) return [];
+  return x[8].split(",").map(p => { const i = p.lastIndexOf(":"); const kod = p.slice(0, i), f = p.slice(i + 1); return { kod, ad: VAD[kod] || kod, fiyat: f === "" ? null : Number(f) }; })
+    .sort((a, b) => (VSIRA.indexOf(a.kod) + 1 || 99) - (VSIRA.indexOf(b.kod) + 1 || 99));
+}
+export const varyantAdi = kod => VAD[kod] || kod || "";
 export function urun(id) {
   const x = IDX && IDX.get(Number(id));
   if (!x) return null;
   const g = GR[x[2]] || ["", "", ""];
-  return { id: x[0], ad: x[1], grupId: x[2], set: g[0], setKisa: g[1], tarih: g[2], numara: x[3], nadirlik: x[4], tip: x[5] === "c" ? "kart" : "sealed", piyasa: x[6], enDusuk: x[7], dil: g[3] || "EN" };
+  return { id: x[0], ad: x[1], grupId: x[2], set: g[0], setKisa: g[1], tarih: g[2], numara: x[3], nadirlik: x[4], tip: x[5] === "c" ? "kart" : "sealed", piyasa: x[6], enDusuk: x[7], dil: g[3] || "EN", varyantlar: varyantlar(x) };
 }
 export const resim = (id, buyuk = false) => `https://tcgplayer-cdn.tcgplayer.com/product/${id}_${buyuk ? "in_1000x1000" : "200w"}.jpg`;
 export const pcLink = u => `https://www.pricecharting.com/search-products?type=prices&q=${encodeURIComponent(`pokemon ${u.ad.replace(/ - \d.*$/, "")} ${u.numara ? u.numara.split("/")[0] : ""} ${u.set.replace(/^[A-Z0-9]+: /, "")}`.trim())}`;
@@ -130,3 +139,10 @@ export function setKartlari(grupId) {
   });
 }
 export const grup = id => { const g = GR && GR[id]; return g ? { id: Number(id), ad: g[0], kisa: g[1], tarih: g[2], dil: g[3] || "EN" } : null; };
+
+// Master set satırları: her kartın her versiyonu ayrı (anahtar = "urunId:kod")
+export function setGirisleri(grupId) {
+  return setKartlari(grupId).flatMap(u => (u.varyantlar.length ? u.varyantlar : [{ kod: "", ad: "", fiyat: u.piyasa }]).map(v => ({ u, kod: v.kod, ad: v.ad, fiyat: v.fiyat, anahtar: `${u.id}:${v.kod}` })));
+}
+export const ilkVaryant = u => (u?.varyantlar?.[0]?.kod ?? "");
+export const varyantFiyat = (u, kod) => (u ? (kod != null && u.varyantlar?.length ? u.varyantlar.find(v => v.kod === kod)?.fiyat ?? u.piyasa : u.piyasa) : null);

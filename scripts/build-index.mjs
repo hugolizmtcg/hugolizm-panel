@@ -12,6 +12,7 @@ async function al(url, deneme = 6) {
   }
   throw new Error("alinamadi " + url);
 }
+const VKOD = { "Normal": "N", "Holofoil": "H", "Reverse Holofoil": "R", "1st Edition": "1", "1st Edition Holofoil": "1H", "1st Edition Normal": "1N", "Unlimited": "U", "Unlimited Holofoil": "UH" };
 const G = {}, index = [];
 let n = 0, toplamGrup = 0;
 for (const [CAT, DIL] of KATEGORI) {
@@ -21,16 +22,18 @@ for (const g of gruplar) {
   const [urunler, fiyatlar] = await Promise.all([al(`https://tcgcsv.com/tcgplayer/${CAT}/${g.groupId}/products`), al(`https://tcgcsv.com/tcgplayer/${CAT}/${g.groupId}/prices`)]);
   const fy = {};
   for (const f of fiyatlar.results) {
-    const e = fy[f.productId] || {};
+    const e = fy[f.productId] || { v: [] };
     const m = f.marketPrice ?? f.midPrice ?? null;
     if (m != null && (e.m == null || m > e.m)) { e.m = m; e.l = f.lowPrice ?? null; e.t = f.subTypeName; }
+    // her versiyon (Normal / Holofoil / Reverse Holofoil / 1st Edition ...) ayrı: "kod:fiyat"
+    e.v.push(`${VKOD[f.subTypeName] || f.subTypeName}:${m != null ? Math.round(m * 100) / 100 : ""}`);
     fy[f.productId] = e;
   }
   for (const p of urunler.results) {
     const ext = Object.fromEntries((p.extendedData || []).map(x => [x.name, x.value]));
     const kart = "Number" in ext || "Rarity" in ext; // numarasiz promo/enerji kartlari da kart sayilir
     const f = fy[p.productId] || {};
-    index.push([p.productId, p.name, g.groupId, ext.Number || "", ext.Rarity || "", kart ? "c" : "s", f.m != null ? Math.round(f.m * 100) / 100 : null, f.l != null ? Math.round(f.l * 100) / 100 : null]);
+    index.push([p.productId, p.name, g.groupId, ext.Number || "", ext.Rarity || "", kart ? "c" : "s", f.m != null ? Math.round(f.m * 100) / 100 : null, f.l != null ? Math.round(f.l * 100) / 100 : null, kart && f.v && f.v.length ? f.v.join(",") : ""]);
   }
   if (++n % 20 === 0) console.log(DIL, n, "grup");
 }
