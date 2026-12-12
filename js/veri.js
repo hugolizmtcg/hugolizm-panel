@@ -35,6 +35,7 @@ export function sealedSil(id) { durum.sealed = sil("sealed", id); kaydet(); }
 // Master setler: { id, grupId, sahip: { urunId: { v: 1|0, t: zaman } } } — kart bazında son değişiklik kazanır
 export function masterEkle(grupId) { const t = simdi(); const m = { id: yeniId(), olusturma: t, g: t, grupId, sahip: {} }; durum.masterler.unshift(m); kaydet(); return m; }
 export function masterIsaretle(id, urunId, var_) { const m = durum.masterler.find(x => x.id === id); m.sahip ||= {}; m.sahip[urunId] = { v: var_ ? 1 : 0, t: simdi() }; m.g = simdi(); kaydet(); }
+export function masterHaric(id, anahtar, cikar) { const m = durum.masterler.find(x => x.id === id); m.haric ||= {}; m.haric[anahtar] = { v: cikar ? 1 : 0, t: simdi() }; m.g = simdi(); kaydet(); }
 export function masterSil(id) { durum.masterler = sil("masterler", id); kaydet(); }
 // Wishlist (istek listesi): { id, urunId, tip: "kart"|"sealed", varyant, eklemeFiyat (USD), hedef (USD), not }
 export function istekEkle(x) { const t = simdi(); durum.istekler.unshift({ id: yeniId(), olusturma: t, g: t, ...x }); kaydet(); }
@@ -61,7 +62,7 @@ export function birlestir(uzak) {
   const mb = birles(durum.masterler, uzak.masterler);
   for (const m of mb) {
     const a = (durum.masterler || []).find(x => x.id === m.id), b = um.get(m.id);
-    if (a && b) { const sh = { ...(b.sahip || {}) }; for (const [k, v] of Object.entries(a.sahip || {})) if (!sh[k] || (v.t || "") > (sh[k].t || "")) sh[k] = v; m.sahip = sh; }
+    if (a && b) for (const alan of ["sahip", "haric"]) { const sh = { ...(b[alan] || {}) }; for (const [k, v] of Object.entries(a[alan] || {})) if (!sh[k] || (v.t || "") > (sh[k].t || "")) sh[k] = v; m[alan] = sh; }
   }
   durum.masterler = mb;
   durum.istekler = birles(durum.istekler, uzak.istekler);

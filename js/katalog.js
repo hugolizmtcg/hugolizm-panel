@@ -43,7 +43,7 @@ export function ara(sorgu, tip = "kart", limit = 30, dil = "hepsi") {
   for (let i = 0; i < IX.length; i++) {
     const x = IX[i];
     if ((tip === "kart") !== (x[5] === "c")) continue;
-    if (x[5] === "s" && /^code card/i.test(x[1])) continue;
+    if (/^code card/i.test(x[1]) || x[4] === "Code Card") continue;
     if (dil !== "hepsi" && ((GR[x[2]] || [])[3] || "EN") !== dil) continue;
     const s = ARAMA[i]; let puan = 0, tamam = true;
     for (const w of t) {
@@ -132,8 +132,9 @@ export function grupAra(sorgu, limit = 30) {
   return l.filter(g => kartli.has(g.id)).slice(0, limit);
 }
 const numAnahtar = n => { const m = String(n || "").match(/^([A-Za-z]*)(\d+)/); return m ? [m[1] ? 1 : 0, m[1], Number(m[2])] : [2, String(n), 0]; };
+const kodKarti = x => x[4] === "Code Card" || /^code card/i.test(x[1]);
 export function setKartlari(grupId) {
-  return IX.filter(x => x[2] === Number(grupId) && x[5] === "c").map(x => urun(x[0])).sort((a, b) => {
+  return IX.filter(x => x[2] === Number(grupId) && x[5] === "c" && !kodKarti(x)).map(x => urun(x[0])).sort((a, b) => {
     const x = numAnahtar(a.numara), y = numAnahtar(b.numara);
     return x[0] - y[0] || x[1].localeCompare(y[1]) || x[2] - y[2] || a.ad.localeCompare(b.ad);
   });

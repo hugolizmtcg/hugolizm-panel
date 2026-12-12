@@ -116,11 +116,13 @@ async function kolDoldur() {
 let aktifMaster = null;
 // koleksiyondaki kartlar "urunId:versiyon" olarak (versiyon seçilmemişse ilk versiyon sayılır)
 const koleksiyonda = () => new Set(V.veri().kartlar.filter(k => k.durum !== "satildi").map(k => `${k.urunId}:${k.varyant ?? K.ilkVaryant(K.urun(k.urunId))}`));
+const haricMi = (m, g) => m.haric?.[g.anahtar]?.v === 1 || m.haric?.[`${g.u.id}:*`]?.v === 1;
 function masterDurum(m) {
-  const girisler = K.setGirisleri(m.grupId), kol = koleksiyonda();
+  const tumu = K.setGirisleri(m.grupId), kol = koleksiyonda();
+  const girisler = tumu.filter(g => !haricMi(m, g)), cikarilan = tumu.filter(g => haricMi(m, g));
   const sahipMi = g => m.sahip?.[g.anahtar]?.v === 1 || (g.kod === K.ilkVaryant(g.u) && m.sahip?.[g.u.id]?.v === 1) || kol.has(g.anahtar);
   const sahip = girisler.filter(sahipMi), eksik = girisler.filter(g => !sahipMi(g));
-  return { kartlar: girisler, sahipMi, kol, sahipSay: sahip.length, toplam: girisler.length, yuzde: girisler.length ? (100 * sahip.length / girisler.length) : 0,
+  return { kartlar: girisler, cikarilan, sahipMi, kol, sahipSay: sahip.length, toplam: girisler.length, yuzde: girisler.length ? (100 * sahip.length / girisler.length) : 0,
            eksikDeger: eksik.reduce((t, g) => t + (g.fiyat || 0), 0), sahipDeger: sahip.reduce((t, g) => t + (g.fiyat || 0), 0) };
 }
 function masterListe() {
@@ -137,7 +139,7 @@ function masterListe() {
 function masterDetay(m) {
   const g = K.grup(m.grupId); const d = masterDurum(m);
   const mod = filtre.masterMod;
-  const liste = d.kartlar.filter(g => mod === "hepsi" || (mod === "eksik" ? !d.sahipMi(g) : d.sahipMi(g)));
+  const liste = mod === "cikarilan" ? d.cikarilan : d.kartlar.filter(g => mod === "hepsi" || (mod === "eksik" ? !d.sahipMi(g) : d.sahipMi(g)));
   const chip = (v, ad) => `<button class="chip ${mod === v ? "aktif" : ""}" data-filtre="masterMod" data-deger="${v}">${ad}</button>`;
   return `
     <button class="btn" data-master-geri="1" style="margin-top:6px">‹ Master setlerim</button>
@@ -147,16 +149,27 @@ function masterDetay(m) {
       <div class="istat"><div class="baslik">Eksik kart</div><div class="deger">${d.toplam - d.sahipSay}</div><div class="alt">Tamamlama tutarı ≈ ${fP(pv(d.eksikDeger))}</div></div>
       <div class="istat"><div class="baslik">Sahip olduklarımın değeri</div><div class="deger" style="font-size:20px">${fP(pv(d.sahipDeger))}</div><div class="alt">Koleksiyondaki kartlar otomatik sayılır</div></div>
     </div>
-    <div class="chip-sira" style="margin-top:12px">${chip("hepsi", `Hepsi (${d.toplam})`)}${chip("eksik", `Eksikler (${d.toplam - d.sahipSay})`)}${chip("sahip", `Sahip olduklarım (${d.sahipSay})`)}</div>
+    <div class="chip-sira" style="margin-top:12px">${chip("hepsi", `Hepsi (${d.toplam})`)}${chip("eksik", `Eksikler (${d.toplam - d.sahipSay})`)}${chip("sahip", `Sahip olduklarım (${d.sahipSay})`)}${d.cikarilan.length ? chip("cikarilan", `Çıkarılanlar (${d.cikarilan.length})`) : ""}</div>
     <div class="kart-grid master-grid">${liste.map(g => { const u = g.u, var_ = d.sahipMi(g), kol = d.kol.has(g.anahtar); return `
-      <div class="kutu ${var_ ? "sahip" : "yok"}">
-        <div class="resim"><img ${RS(u.id)} loading="lazy" alt="">${g.kod && g.kod !== "N" ? `<span class="rozet versiyon v-${g.kod}">${esc(g.ad)}</span>` : ""}${kol ? `<span class="rozet kol-rozet">KOLEKSİYONDA</span>` : ""}</div>
+      <div class="kutu ${mod === "cikarilan" ? "cikarildi" : var_ ? "sahip" : "yok"}" data-master-kart="${esc(g.anahtar)}">
+        <div class="resim"><img ${RS(u.id)} loading="lazy" alt=""><button class="menu-btn" data-master-menu="${esc(g.anahtar)}" title="Seçenekler">⋯</button>${g.kod && g.kod !== "N" ? `<span class="rozet versiyon v-${g.kod}">${esc(g.ad)}</span>` : ""}${kol ? `<span class="rozet kol-rozet">KOLEKSİYONDA</span>` : ""}</div>
         <div class="bilgi"><div class="ad">${esc(u.numara || "")} • ${esc(u.ad.replace(/ - .*$/, ""))}</div><div class="set">${esc(g.ad ? g.ad + " • " : "")}${esc(u.nadirlik || "")}</div>
         <div class="fiyat-sira"><span class="fiyat">${g.fiyat != null ? fP(pv(g.fiyat)) : "—"}</span>
         <button class="isaret ${var_ ? "var" : ""}" data-master-isaret="${esc(g.anahtar)}" ${kol ? "disabled title='Koleksiyonunda var'" : ""}>${var_ ? "✓" : "＋"}</button></div></div>
       </div>`; }).join("")}</div>
     <button class="btn tehlike tam" data-master-sil="${m.id}" style="margin-top:18px">Bu master seti sil</button>
-    <p class="ipucu">Her kartın her versiyonu (Normal, Holo, Reverse Holo, 1st Edition…) ayrı listelenir. Koleksiyonuna eklediğin kartlar seçtiğin versiyonla otomatik “sahip” sayılır. Fiyatlar: TCGplayer piyasa, versiyon bazında (günlük).</p>`;
+    <p class="ipucu">Bir kartı setten çıkarmak için karta sağ tıkla, telefonda basılı tut ya da köşedeki ⋯ butonuna bas. Kod kartları otomatik çıkarılır. Her kartın her versiyonu (Normal, Holo, Reverse Holo, 1st Edition…) ayrı listelenir. Koleksiyonuna eklediğin kartlar seçtiğin versiyonla otomatik “sahip” sayılır. Fiyatlar: TCGplayer piyasa, versiyon bazında (günlük).</p>`;
+}
+function masterMenu(anahtar) {
+  const m = V.veri().masterler.find(x => x.id === aktifMaster); if (!m) return;
+  const [uid, kod] = anahtar.split(":"); const u = K.urun(uid); const cikMi = m.haric?.[anahtar]?.v === 1 || m.haric?.[`${uid}:*`]?.v === 1;
+  sheetAc(`<div class="detay-ust"><img ${RS(u.id, true)} alt=""><div class="bilgi"><b>${esc(u.ad)}</b><span>${esc(u.set)}${kod ? " • " + esc(K.varyantAdi(kod)) : ""}</span></div></div>
+    ${cikMi ? `<button class="btn ana tam" id="mm-geri">↩ Sete geri al</button>` : `<button class="btn tam" id="mm-bu">Bu versiyonu setten çıkar</button>${u.varyantlar?.length > 1 ? `<button class="btn tam" id="mm-hepsi" style="margin-top:8px">Kartın tüm versiyonlarını çıkar (${u.varyantlar.length})</button>` : ""}`}
+    <p class="ipucu">Çıkarılan kartlar ilerlemeye ve eksik tutarına sayılmaz. “Çıkarılanlar” filtresinden geri alabilirsin.</p>`, kok => {
+    $("#mm-bu", kok)?.addEventListener("click", () => { V.masterHaric(m.id, anahtar, true); sheetKapat(); ciz(); bildir("Setten çıkarıldı"); });
+    $("#mm-hepsi", kok)?.addEventListener("click", () => { V.masterHaric(m.id, `${uid}:*`, true); sheetKapat(); ciz(); bildir("Tüm versiyonlar setten çıkarıldı"); });
+    $("#mm-geri", kok)?.addEventListener("click", () => { V.masterHaric(m.id, anahtar, false); V.masterHaric(m.id, `${uid}:*`, false); sheetKapat(); ciz(); bildir("Sete geri alındı"); });
+  });
 }
 function masterYeni() {
   sheetAc(`<h3>Yeni master set</h3>
@@ -393,6 +406,7 @@ $("#sayfa").addEventListener("click", e => {
   const io = e.target.closest("[data-istek-ac]"); if (io) return istekForm(io.dataset.istekAc);
   const ma = e.target.closest("[data-master-ac]"); if (ma) { aktifMaster = ma.dataset.masterAc; filtre.masterMod = "hepsi"; ciz(); window.scrollTo(0, 0); return; }
   if (e.target.closest("[data-master-geri]")) { aktifMaster = null; ciz(); return; }
+  const mm = e.target.closest("[data-master-menu]"); if (mm) return masterMenu(mm.dataset.masterMenu);
   const mi = e.target.closest("[data-master-isaret]"); if (mi && !mi.disabled) { const m = V.veri().masterler.find(x => x.id === aktifMaster); const y = window.scrollY; { const an = mi.dataset.masterIsaret; V.masterIsaretle(m.id, an, !mi.classList.contains("var")); } ciz(); window.scrollTo(0, y); return; }
   const ms = e.target.closest("[data-master-sil]"); if (ms) { if (confirm("Bu master set ve işaretlerin silinsin mi? (Koleksiyonundaki kartlar silinmez)")) { V.masterSil(ms.dataset.masterSil); aktifMaster = null; ciz(); } return; }
   const pf = e.target.closest("[data-pf]"); if (pf) { PF = pf.dataset.pf; localStorage.setItem("hugolizm-portfoy", PF); ciz(); return; }
@@ -432,6 +446,10 @@ async function senkronBasla() {
 window.addEventListener("focus", () => senkronBasla());
 document.addEventListener("visibilitychange", () => { if (!document.hidden) senkronBasla(); });
 setInterval(() => { if (!document.hidden) senkronBasla(); }, 30000);
+$("#sayfa").addEventListener("contextmenu", e => { const k = e.target.closest("[data-master-kart]"); if (k) { e.preventDefault(); masterMenu(k.dataset.masterKart); } });
+let basiliZaman = null;
+$("#sayfa").addEventListener("touchstart", e => { const k = e.target.closest("[data-master-kart]"); if (!k || e.target.closest("button")) return; basiliZaman = setTimeout(() => { basiliZaman = null; masterMenu(k.dataset.masterKart); }, 550); }, { passive: true });
+["touchend", "touchmove", "touchcancel"].forEach(ev => $("#sayfa").addEventListener(ev, () => { clearTimeout(basiliZaman); basiliZaman = null; }, { passive: true }));
 $("#sayfa").addEventListener("input", e => { if (e.target.id === "kart-ara") { filtre.kartArama = e.target.value; const pos = e.target.selectionStart; ciz(); const i = $("#kart-ara"); i.focus(); i.setSelectionRange(pos, pos); } });
 $("#sayfa").addEventListener("change", async e => { if (e.target.id === "yedek-yukle" && e.target.files[0]) { try { await V.yedekYukle(e.target.files[0]); bildir("Yedek yüklendi"); } catch (er) { alert(er.message); } } });
 
@@ -439,7 +457,7 @@ async function guncellemeyiZorla() {
   try { const r = await navigator.serviceWorker?.getRegistrations(); for (const x of r || []) await x.unregister(); for (const k of await caches.keys()) if (k !== "hugolizm-resim") await caches.delete(k); } catch {}
   location.reload();
 }
-const SURUM = "v12 • 12 Aralık 2026";
+const SURUM = "v13 • 12 Aralık 2026";
 
 // ---------- ekleme akışı
 $("#fab").addEventListener("click", () => ekleAc());
