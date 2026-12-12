@@ -196,6 +196,29 @@ function masterMenu(anahtar) {
     $("#mm-geri", kok)?.addEventListener("click", () => { V.masterHaric(m.id, anahtar, false); V.masterHaric(m.id, `${uid}:*`, false); sheetKapat(); ciz(); bildir("Sete geri alındı"); });
   });
 }
+// tüm slabların değerini tek ekranda güncelle (graded fiyat için otomatik kaynak yok)
+function slabTopluGuncelle() {
+  const l = slablarF().filter(k => k.durum !== "satildi").sort((a, b) => (Number(b.elleDeger) || 0) - (Number(a.elleDeger) || 0));
+  sheetAc(`<h3>⟳ Slab değerlerini güncelle</h3>
+    <p class="ipucu" style="margin-top:0">Her slabın yanındaki eBay ya da Collectr butonuyla güncel fiyata bak, yeni değeri dolar olarak yaz. Boş bıraktıkların değişmez. En altta hepsini birden kaydet.</p>
+    ${l.map(k => { const u = K.urun(k.urunId) || { ad: k.ad, set: k.set }; const son = k.degerGecmis?.[k.degerGecmis.length - 1]; return `
+    <div class="toplu-satir"><div class="toplu-resim">${slabGorsel(k)}</div><div class="toplu-orta"><b>${esc(kartAdKisa(u.ad))}</b><span>${esc(slabAd(k))} • ${esc(u.setKisa || u.set || "")}</span>
+      <span>Şu an: <b>${k.elleDeger != null && k.elleDeger !== "" ? fUSD(Number(k.elleDeger)) : "girilmedi"}</b>${son ? ` • ${esc(son.d)}` : ""}</span>
+      <input data-toplu="${k.id}" inputmode="decimal" placeholder="Yeni değer ($)">
+      <div class="toplu-link"><a class="btn mini" href="${ebayLink(u, k)}" target="_blank" rel="noopener">eBay ↗</a><a class="btn mini" href="${K.collectrLink(u)}" target="_blank" rel="noopener">Collectr ↗</a><a class="btn mini" href="${K.pcLink(u)}" target="_blank" rel="noopener">PC ↗</a></div></div></div>`; }).join("")}
+    <button class="btn ana tam" id="toplu-kaydet">Hepsini kaydet</button>`, kok => {
+    $("#toplu-kaydet", kok).addEventListener("click", () => {
+      let n = 0;
+      kok.querySelectorAll("[data-toplu]").forEach(i => {
+        const v = sayi(i.value); if (v == null || isNaN(v)) return;
+        const k = V.veri().kartlar.find(x => x.id === i.dataset.toplu); if (!k) return;
+        let g = k.degerGecmis || []; const son = g[g.length - 1]; g = son?.d === bugun() ? [...g.slice(0, -1), { d: bugun(), v }] : [...g, { d: bugun(), v }];
+        V.kartGuncelle(k.id, { elleDeger: v, degerGecmis: g }); n++;
+      });
+      sheetKapat(); ciz(); bildir(n ? `${n} slabın değeri güncellendi ✓` : "Değişiklik yok");
+    });
+  });
+}
 function masterYeni() {
   sheetAc(`<h3>Yeni master set</h3>
     <div class="arama"><input id="set-ara" placeholder="Set adı yaz: örn. aura seeker, 151, prismatic" autocomplete="off"></div>
@@ -381,7 +404,7 @@ const SAYFALAR = {
     const sirketler = [...new Set(tum.map(k => k.slab.sirket))];
     const chip = (alan, deger, ad) => `<button class="chip ${filtre[alan] === deger ? "aktif" : ""}" data-filtre="${alan}" data-deger="${esc(deger)}">${esc(ad)}</button>`;
     return `
-    <div class="istat-grid"><div class="istat buyuk"><div class="baslik">Slab koleksiyonumun değeri</div><div class="deger">${fP(toplam)}</div><div class="alt">${fDiger(toplam)} • ${elde.length} slab${maliyet ? ` • maliyet ${fP(maliyet)}` : ""}${degersiz ? ` • ⚠️ ${degersiz} tanesinin değeri girilmedi` : ""}</div></div></div>
+    <div class="istat-grid"><div class="istat buyuk"><div class="baslik">Slab koleksiyonumun değeri</div><div class="deger">${fP(toplam)}</div><div class="alt">${fDiger(toplam)} • ${elde.length} slab${maliyet ? ` • maliyet ${fP(maliyet)}` : ""}${degersiz ? ` • ⚠️ ${degersiz} tanesinin değeri girilmedi` : ""}</div>${elde.length ? `<button class="btn ana tam" data-slab-toplu="1" style="margin-top:12px">⟳ Değerleri güncelle</button>` : ""}</div></div>
     <div class="chip-sira" style="margin-top:10px">${chip("slabDurum", "elimde", "Elimde")}${chip("slabDurum", "satildi", "Satıldı")}${chip("slabDurum", "hepsi", "Hepsi")}</div>
     ${sirketler.length > 1 ? `<div class="chip-sira">${chip("slabSirket", "hepsi", "Tüm şirketler")}${sirketler.map(x => chip("slabSirket", x, x)).join("")}</div>` : ""}
     ${liste.length ? `<div class="kart-grid slab-grid">${liste.map(k => { const h = kartHesap(k); return `
@@ -445,6 +468,7 @@ document.querySelectorAll(".altnav button").forEach(b => b.addEventListener("cli
 
 $("#sayfa").addEventListener("click", e => {
   const f = e.target.closest("[data-filtre]"); if (f) { filtre[f.dataset.filtre] = f.dataset.deger; ciz(); return; }
+  if (e.target.closest("[data-slab-toplu]")) return slabTopluGuncelle();
   if (e.target.closest("[data-master-yeni]")) return masterYeni();
   if (e.target.closest("[data-istek-yeni]")) return ekleAc(istekTipi(), "", "istek");
   const ia = e.target.closest("[data-istek-al]"); if (ia) return istekAldim(ia.dataset.istekAl);
@@ -502,7 +526,7 @@ async function guncellemeyiZorla() {
   try { const r = await navigator.serviceWorker?.getRegistrations(); for (const x of r || []) await x.unregister(); for (const k of await caches.keys()) if (k !== "hugolizm-resim") await caches.delete(k); } catch {}
   location.reload();
 }
-const SURUM = "v15 • 12 Aralık 2026";
+const SURUM = "v16 • 12 Aralık 2026";
 
 // ---------- ekleme akışı
 $("#fab").addEventListener("click", () => ekleAc());
