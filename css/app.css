@@ -243,3 +243,10 @@ body { background: radial-gradient(1200px 600px at 85% -10%, rgba(227,53,13,.13)
 @media (prefers-reduced-motion: reduce) { .kutu.holo, .master-kart.tamam { animation: none; } .slab-pencere::after { display: none; } }
 .mk-sil { position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: rgba(0,0,0,.55); border: 1px solid var(--cizgi); font-size: 15px; z-index: 2; }
 .master-kart { position: relative; } .master-kart .mk-ust { padding-right: 40px; }
+/* v19: dil filtresi + sıralama çubuğu */
+.arac-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 10px; }
+.arac-bar .chip-sira { flex: 1 1 auto; padding-bottom: 4px; }
+.sira-kutu { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; flex: 0 1 auto; color: #9a9a9a; font-size: 13px; text-transform: none; letter-spacing: 0; }
+.sira-kutu span { white-space: nowrap; }
+.sira-kutu select { width: auto; max-width: 62vw; padding: 8px 32px 8px 14px; border-radius: 999px; font-size: 14px; appearance: none; -webkit-appearance: none;
+  background: var(--kart2) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8'><path d='M1 1l5 5 5-5' stroke='%23fff' stroke-width='2' fill='none'/></svg>") no-repeat right 12px center; }

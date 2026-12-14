@@ -10,7 +10,34 @@ const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const bugun = () => new Date().toISOString().slice(0, 10);
 let aktifSayfa = "koleksiyon";
-const filtre = { kartDurum: "elimde", kartKonum: "hepsi", kartArama: "", sealedDurum: "hepsi", kolTip: "kart", kolMod: "hepsi", masterMod: "hepsi", slabDurum: "elimde", slabSirket: "hepsi" };
+const filtre = { kartDurum: "elimde", kartKonum: "hepsi", kartArama: "", sealedDurum: "hepsi", kolTip: "kart", kolMod: "hepsi", masterMod: "hepsi", slabDurum: "elimde", slabSirket: "hepsi",
+  dil: "hepsi", siraKart: "deger_az", siraSlab: "deger_az", siraSealed: "deger_az", siraIstek: "yeni", siraMaster: "tamam_az", siraMasterDetay: "numara" };
+// dil + sıralama tercihleri kalıcı (cihazda) saklanır
+const KALICI = ["dil", "siraKart", "siraSlab", "siraSealed", "siraIstek", "siraMaster", "siraMasterDetay"];
+try { const k = JSON.parse(localStorage.getItem("hugolizm-filtre") || "{}"); for (const a of KALICI) if (k[a]) filtre[a] = k[a]; } catch {}
+const filtreKaydet = () => localStorage.setItem("hugolizm-filtre", JSON.stringify(Object.fromEntries(KALICI.map(a => [a, filtre[a]]))));
+// ---------- dil filtresi (İngilizce / Japonca) — her listede ortak
+const dilOf = urunId => K.urun(urunId)?.dil || "EN";
+const dilUyar = urunId => filtre.dil === "hepsi" || dilOf(urunId) === filtre.dil;
+const DIL_AD = { hepsi: "Tüm diller", EN: "🇬🇧 İngilizce", JP: "🇯🇵 Japonca" };
+// ---------- sıralama: seçenek = [anahtar, etiket, değer-fonksiyonu, yön(1 artan, -1 azalan)]
+function sirala(liste, alan, secenekler) {
+  const s = secenekler.find(x => x[0] === filtre[alan]) || secenekler[0]; const [, , f, yon] = s;
+  if (!f) return liste;
+  return liste.map((x, i) => ({ x, i, v: f(x) })).sort((a, b) => {
+    const av = a.v, bv = b.v, ab = av == null || av === "" || Number.isNaN(av), bb = bv == null || bv === "" || Number.isNaN(bv);
+    if (ab || bb) return ab && bb ? a.i - b.i : ab ? 1 : -1;   // değeri olmayanlar hep sonda
+    const c = typeof av === "string" ? av.localeCompare(bv, "tr") : av - bv;
+    return (c * yon) || a.i - b.i;
+  }).map(o => o.x);
+}
+function aracBar(alan, secenekler, dilYok = false) {
+  const dil = dilYok ? "" : `<div class="chip-sira">${Object.entries(DIL_AD).map(([d, ad]) => `<button class="chip ${filtre.dil === d ? "aktif" : ""}" data-filtre="dil" data-deger="${d}">${ad}</button>`).join("")}</div>`;
+  const sira = secenekler ? `<label class="sira-kutu"><span>↕ Sırala</span><select data-sira="${alan}">${secenekler.map(([k, ad]) => `<option value="${k}" ${filtre[alan] === k ? "selected" : ""}>${ad}</option>`).join("")}</select></label>` : "";
+  return `<div class="arac-bar">${dil}${sira}</div>`;
+}
+const tarihOf = x => x.olusturma || x.alisTarih || "";
+const adOf = (x, u) => (u?.ad || x.ad || "").toLocaleLowerCase("tr");
 
 function bildir(m) { const b = $("#bildirim"); b.textContent = m; b.classList.remove("gizli"); clearTimeout(bildir.t); bildir.t = setTimeout(() => b.classList.add("gizli"), 2200); }
 function sheetAc(html, kur) { $("#sheet").innerHTML = `<div class="tutamak"></div>` + html; $("#perde").classList.remove("gizli"); kur?.($("#sheet")); }
@@ -95,7 +122,8 @@ function eldekiler() {
   if (filtre.kolTip === "slab") for (const k of slablarF()) if (k.durum !== "satildi") l.push({ slab: true, fiyatsiz: !!k.maliyetYok, id: k.urunId, adet: Number(k.adet || 1), elle: k.elleDeger != null && k.elleDeger !== "" ? Number(k.elleDeger) : null, gecmis: k.degerGecmis, ad: k.ad, tip: "kart", kayit: k.id, foto: k.foto });
   if (filtre.kolTip === "kart") for (const k of kartlarF()) if (k.durum !== "satildi") l.push({ fiyatsiz: !!k.maliyetYok, id: k.urunId, adet: Number(k.adet || 1), elle: k.elleDeger != null && k.elleDeger !== "" ? Number(k.elleDeger) : (k.varyant != null ? K.varyantFiyat(K.urun(k.urunId), k.varyant) : null), ad: k.ad, tip: "kart", kayit: k.id, foto: k.foto });
   if (filtre.kolTip === "sealed") for (const s of sealedF()) { const h = sealedHesap(s); if (h.kalan > 0) l.push({ fiyatsiz: !!s.maliyetYok, id: s.urunId, adet: h.kalan, elle: s.elleDeger != null && s.elleDeger !== "" ? Number(s.elleDeger) : null, ad: s.ad, tip: "sealed", kayit: s.id, foto: s.foto }); }
-  return filtre.kolMod === "fiyatsiz" ? l.filter(x => x.fiyatsiz) : l;
+  const d = l.filter(x => dilUyar(x.id));
+  return filtre.kolMod === "fiyatsiz" ? d.filter(x => x.fiyatsiz) : d;
 }
 const pct = (a, b) => (b ? ((a - b) / b) * 100 : null);
 function degisimHtml(fark, yuzde) {
@@ -148,11 +176,14 @@ function masterDurum(m) {
   return { kartlar: girisler, cikarilan, sahipMi, kol, sahipSay: sahip.length, toplam: girisler.length, yuzde: girisler.length ? (100 * sahip.length / girisler.length) : 0,
            eksikDeger: eksik.reduce((t, g) => t + (g.fiyat || 0), 0), sahipDeger: sahip.reduce((t, g) => t + (g.fiyat || 0), 0) };
 }
+const MS = [["tamam_az", "Tamamlanma: en çok", x => x.d.yuzde, -1], ["tamam_ar", "Tamamlanma: en az", x => x.d.yuzde, 1], ["eksik_az", "Eksik tutarı: en yüksek", x => x.d.eksikDeger, -1],
+  ["eksik_ar", "Eksik tutarı: en düşük", x => x.d.eksikDeger, 1], ["deger", "Sahip olduklarımın değeri", x => x.d.sahipDeger, -1], ["ad", "Set adı (A → Z)", x => (K.grup(x.m.grupId)?.ad || "").toLocaleLowerCase("tr"), 1], ["yeni", "En son başlattığım", x => x.i, 1]];
 function masterListe() {
-  const l = V.veri().masterler || [];
+  const l = (V.veri().masterler || []).filter(m => filtre.dil === "hepsi" || (K.grup(m.grupId)?.dil || "EN") === filtre.dil);
   return `
     <div class="bolum-bas"><h2>Master setlerim</h2><button class="btn ana" data-master-yeni="1">＋ Yeni master set</button></div>
-    ${l.length ? l.map(m => ({ m, d: masterDurum(m) })).sort((x, y) => (y.d.toplam && y.d.sahipSay >= y.d.toplam) - (x.d.toplam && x.d.sahipSay >= x.d.toplam) || y.d.yuzde - x.d.yuzde).map(({ m, d }) => { const g = K.grup(m.grupId);
+    ${aracBar("siraMaster", MS)}
+    ${l.length ? sirala(l.map((m, i) => ({ m, i, d: masterDurum(m) })), "siraMaster", MS).map((o, j) => ({ ...o, j })).sort((x, y) => (y.d.toplam && y.d.sahipSay >= y.d.toplam) - (x.d.toplam && x.d.sahipSay >= x.d.toplam) || x.j - y.j).map(({ m, d }) => { const g = K.grup(m.grupId);
       const tamam = d.toplam > 0 && d.sahipSay >= d.toplam, p = tamam ? 1 : Math.max(0, (d.yuzde - 40) / 60); return `
       <button class="master-kart ${tamam ? "tamam" : p > 0 ? "yakin" : ""}" style="--p:${p.toFixed(2)}" data-master-ac="${m.id}">
         <span class="mk-sil" data-master-sil="${m.id}" title="Seti sil">🗑</span>
@@ -160,12 +191,13 @@ function masterListe() {
         <div class="mk-ust"><b>${g?.dil === "JP" ? "🇯🇵 " : ""}${esc(g?.ad || "Bilinmeyen set")}</b><span>${d.sahipSay} / ${d.toplam}</span></div>
         <div class="bar buyuk-bar"><i class="ac" style="width:${d.yuzde.toFixed(1)}%"></i></div>
         <div class="mk-alt"><span>%${d.yuzde.toFixed(1)} tamam</span><span>${tamam ? "Eksik yok, tebrikler!" : `${d.toplam - d.sahipSay} eksik • ${fP(pv(d.eksikDeger))} tutar`}</span></div>
-      </button>`; }).join("") : `<div class="bos"><big>★</big>Henüz master set başlatmadın.<br>“＋ Yeni master set” ile set seç, sahip olduğun kartları işaretle.</div>`}`;
+      </button>`; }).join("") : (V.veri().masterler || []).length ? `<div class="bos"><big>★</big>Bu dilde master setin yok.</div>` : `<div class="bos"><big>★</big>Henüz master set başlatmadın.<br>“＋ Yeni master set” ile set seç, sahip olduğun kartları işaretle.</div>`}`;
 }
 function masterDetay(m) {
   const g = K.grup(m.grupId); const d = masterDurum(m);
   const mod = filtre.masterMod;
-  const liste = mod === "cikarilan" ? d.cikarilan : d.kartlar.filter(g => mod === "hepsi" || (mod === "eksik" ? !d.sahipMi(g) : d.sahipMi(g)));
+  const MD = [["numara", "Kart numarası", null, 1], ["fiyat_az", "Fiyat: yüksekten düşüğe", g => g.fiyat, -1], ["fiyat_ar", "Fiyat: düşükten yükseğe", g => g.fiyat, 1], ["ad", "İsim (A → Z)", g => (g.u.ad || "").toLocaleLowerCase("tr"), 1], ["nadir", "Nadirliğe göre", g => (g.u.nadirlik || "").toLocaleLowerCase("tr"), 1]];
+  const liste = sirala(mod === "cikarilan" ? d.cikarilan : d.kartlar.filter(g => mod === "hepsi" || (mod === "eksik" ? !d.sahipMi(g) : d.sahipMi(g))), "siraMasterDetay", MD);
   const chip = (v, ad) => `<button class="chip ${mod === v ? "aktif" : ""}" data-filtre="masterMod" data-deger="${v}">${ad}</button>`;
   return `
     <div class="btn-sira" style="margin-top:6px"><button class="btn" data-master-geri="1">‹ Master setlerim</button><button class="btn tehlike" data-master-sil="${m.id}">🗑 Bu seti sil</button></div>
@@ -175,7 +207,8 @@ function masterDetay(m) {
       <div class="istat"><div class="baslik">Eksik kart</div><div class="deger">${d.toplam - d.sahipSay}</div><div class="alt">Tamamlama tutarı ≈ ${fP(pv(d.eksikDeger))}</div></div>
       <div class="istat"><div class="baslik">Sahip olduklarımın değeri</div><div class="deger" style="font-size:20px">${fP(pv(d.sahipDeger))}</div><div class="alt">Koleksiyondaki kartlar otomatik sayılır</div></div>
     </div>
-    <div class="chip-sira" style="margin-top:12px">${chip("hepsi", `Hepsi (${d.toplam})`)}${chip("eksik", `Eksikler (${d.toplam - d.sahipSay})`)}${chip("sahip", `Sahip olduklarım (${d.sahipSay})`)}${d.cikarilan.length ? chip("cikarilan", `Çıkarılanlar (${d.cikarilan.length})`) : ""}</div>
+    ${aracBar("siraMasterDetay", MD, true)}
+    <div class="chip-sira">${chip("hepsi", `Hepsi (${d.toplam})`)}${chip("eksik", `Eksikler (${d.toplam - d.sahipSay})`)}${chip("sahip", `Sahip olduklarım (${d.sahipSay})`)}${d.cikarilan.length ? chip("cikarilan", `Çıkarılanlar (${d.cikarilan.length})`) : ""}</div>
     <div class="kart-grid master-grid">${liste.map(g => { const u = g.u, var_ = d.sahipMi(g), kol = d.kol.has(g.anahtar); return `
       <div class="kutu ${mod === "cikarilan" ? "cikarildi" : var_ ? "sahip" : "yok"}" data-master-kart="${esc(g.anahtar)}">
         <div class="resim"><img ${RS(u.id)} loading="lazy" alt=""><button class="menu-btn" data-master-menu="${esc(g.anahtar)}" title="Seçenekler">⋯</button>${g.kod && g.kod !== "N" ? `<span class="rozet versiyon v-${g.kod}">${esc(g.ad)}</span>` : ""}${kol ? `<span class="rozet kol-rozet">KOLEKSİYONDA</span>` : ""}</div>
@@ -248,12 +281,17 @@ function sparkSvg(seri) {
   return `<svg viewBox="0 0 ${w} ${h}" class="spark"><polyline points="${pts}" fill="none" stroke="${renk}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 }
 const istekTipi = () => filtre.istekTip || "kart";
+const IS = [["yeni", "En yeni eklenen", tarihOf, -1], ["eski", "En eski eklenen", tarihOf, 1], ["fiyat_az", "Fiyat: yüksekten düşüğe", istekFiyat, -1], ["fiyat_ar", "Fiyat: düşükten yükseğe", istekFiyat, 1],
+  ["hedef", "Hedef fiyata en yakın", x => { const f = istekFiyat(x); return x.hedef && f != null ? f / x.hedef : null; }, 1],
+  ["dusen", "Eklediğimden beri en çok düşen", x => { const f = istekFiyat(x); return f != null && x.eklemeFiyat ? f - x.eklemeFiyat : null; }, 1], ["ad", "İsim (A → Z)", x => adOf(x, K.urun(x.urunId)), 1]];
+const istekListe = () => sirala((V.veri().istekler || []).filter(x => (x.tip || "kart") === istekTipi() && dilUyar(x.urunId)), "siraIstek", IS);
 function istekSayfa() {
-  const l = (V.veri().istekler || []).filter(x => (x.tip || "kart") === istekTipi());
+  const l = istekListe();
   const toplam = l.reduce((t, x) => t + (istekFiyat(x) || 0), 0);
   return `
     <div class="para-sec tip-sec">${["kart", "sealed"].map(t => `<button data-filtre="istekTip" data-deger="${t}" class="${istekTipi() === t ? "aktif" : ""}">${t === "kart" ? "🃏 Kart istekleri" : "📦 Kapalı ürün istekleri"}</button>`).join("")}</div>
-    <div class="bolum-bas" style="margin-top:12px"><div><b style="font-size:18px">${l.length} ${istekTipi() === "kart" ? "kart" : "ürün"}</b><div class="soluk">Hepsini almak ≈ ${fP(pv(toplam))}</div></div><button class="btn ana" data-istek-yeni="1">＋ Ekle</button></div>
+    ${aracBar("siraIstek", IS)}
+    <div class="bolum-bas" style="margin-top:4px"><div><b style="font-size:18px">${l.length} ${istekTipi() === "kart" ? "kart" : "ürün"}</b><div class="soluk">Hepsini almak ≈ ${fP(pv(toplam))}</div></div><button class="btn ana" data-istek-yeni="1">＋ Ekle</button></div>
     ${l.length ? l.map(x => { const u = K.urun(x.urunId) || { ad: x.ad, set: "" }; const f = istekFiyat(x); const ekl = x.eklemeFiyat; const fark = f != null && ekl ? f - ekl : null;
       const hedefte = x.hedef && f != null && f <= x.hedef; return `
       <div class="istek-satir ${hedefte ? "hedefte" : ""}" id="ist-${x.id}">
@@ -275,7 +313,7 @@ function istekSayfa() {
     <p class="ipucu">Fiyatlar: TCGplayer piyasa (günlük). Fiyat düşüşü yeşil, artış kırmızı gösterilir (alıcı gözüyle). Hedef fiyat koyarsan, fiyat ona inince satır yeşil yanar.</p>`;
 }
 async function istekDoldur() {
-  const l = (V.veri().istekler || []).filter(x => (x.tip || "kart") === istekTipi()); if (!l.length) return;
+  const l = istekListe(); if (!l.length) return;
   const gunler = [30, 21, 14, 7, 3, 0]; const haritalar = [];
   for (const n of gunler) { const t = await G.enYakin(G.gunOnce(n)); haritalar.push(t ? await G.gun(t) : null); }
   for (const x of l) {
@@ -329,8 +367,9 @@ const SAYFALAR = {
     const chip = (alan, deger, ad, aktif) => `<button class="chip ${aktif ? "aktif" : ""}" data-filtre="${alan}" data-deger="${deger}">${ad}</button>`;
     return `
     <div class="para-sec tip-sec">${[["kart", "🃏 Kartlar"], ["slab", "🏆 Slablar"], ["sealed", "📦 Kapalı"]].map(([t, ad]) => `<button data-filtre="kolTip" data-deger="${t}" class="${(filtre.kolTip || "kart") === t ? "aktif" : ""}">${ad}</button>`).join("")}</div>
-    <div class="chip-sira" style="margin-top:10px">${chip("kolMod", "hepsi", "Hepsi", filtre.kolMod !== "fiyatsiz")}${chip("kolMod", "fiyatsiz", "Uzun vade (fiyatsız)", filtre.kolMod === "fiyatsiz")}</div>
-    <div class="istat-grid"><div class="istat buyuk"><div class="baslik">${sealedMi ? "Kapalı ürünlerimin değeri" : slabT ? "Slablarımın değeri" : "Kartlarımın değeri"}${filtre.kolMod === "fiyatsiz" ? " • uzun vade" : ""}</div><div class="deger" data-sayac="${pv(usdDeger)}">${fP(pv(usdDeger))}</div><div class="alt">${fDiger(pv(usdDeger))} • ${adet} ${sealedMi ? "açılmamış ürün" : slabT ? "slab" : "kart"}${degersiz ? ` • ⚠️ ${degersiz} slabın değeri girilmedi` : ""}</div></div></div>
+    ${aracBar(null, null)}
+    <div class="chip-sira">${chip("kolMod", "hepsi", "Hepsi", filtre.kolMod !== "fiyatsiz")}${chip("kolMod", "fiyatsiz", "Uzun vade (fiyatsız)", filtre.kolMod === "fiyatsiz")}</div>
+    <div class="istat-grid"><div class="istat buyuk"><div class="baslik">${sealedMi ? "Kapalı ürünlerimin değeri" : slabT ? "Slablarımın değeri" : "Kartlarımın değeri"}${filtre.kolMod === "fiyatsiz" ? " • uzun vade" : ""}${filtre.dil !== "hepsi" ? " • " + DIL_AD[filtre.dil] : ""}</div><div class="deger" data-sayac="${pv(usdDeger)}">${fP(pv(usdDeger))}</div><div class="alt">${fDiger(pv(usdDeger))} • ${adet} ${sealedMi ? "açılmamış ürün" : slabT ? "slab" : "kart"}${degersiz ? ` • ⚠️ ${degersiz} slabın değeri girilmedi` : ""}</div></div></div>
     <h2>Değer nasıl değişti?</h2>
     ${el.length ? `<div id="kol-tablo"><div class="yukleniyor">Geçmiş fiyatlar yükleniyor…</div></div>` : `<div class="bos"><big>${sealedMi ? "📦" : slabT ? "🏆" : "🃏"}</big>${filtre.kolMod === "fiyatsiz" ? "Fiyatsız (uzun vade) kalemin yok.<br>Eklerken “Alış fiyatını bilmiyorum” kutusunu işaretle." : sealedMi ? "Elinde açılmamış kapalı ürün yok." : slabT ? "Henüz slab eklemedin.<br>＋ → 🏆 Slab ile ekle." : "Elinde kart yok.<br>＋ ile ekle."}</div>`}`;
   },
@@ -385,30 +424,39 @@ const SAYFALAR = {
     const d = V.veri();
     const q = filtre.kartArama.toLocaleLowerCase("tr");
     const enUst = new Set(kartlarF().filter(k => k.durum !== "satildi").map(k => [k.id, kartHesap(k).degerTL || 0]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]));
-    const liste = kartlarF().filter(k => (filtre.kartDurum === "hepsi" || k.durum === filtre.kartDurum) && (filtre.kartKonum === "hepsi" || k.konum === filtre.kartKonum) && (!q || `${k.ad} ${k.set} ${k.not || ""}`.toLocaleLowerCase("tr").includes(q)));
+    const ham = kartlarF().filter(k => dilUyar(k.urunId) && (filtre.kartDurum === "hepsi" || k.durum === filtre.kartDurum) && (filtre.kartKonum === "hepsi" || k.konum === filtre.kartKonum) && (!q || `${k.ad} ${k.set} ${k.not || ""}`.toLocaleLowerCase("tr").includes(q)));
+    const KD = k => { const h = kartHesap(k); return k.durum === "satildi" ? h.satisTL : h.degerTL; };
+    const SK = [["deger_az", "Değer: yüksekten düşüğe", KD, -1], ["deger_ar", "Değer: düşükten yükseğe", KD, 1], ["kar_az", "Kâr: en çok kazandıran", k => kartHesap(k).karTL, -1], ["kar_ar", "Kâr: en çok kaybettiren", k => kartHesap(k).karTL, 1],
+      ["yeni", "En yeni eklenen", tarihOf, -1], ["eski", "En eski eklenen", tarihOf, 1], ["ad", "İsim (A → Z)", k => adOf(k, K.urun(k.urunId)), 1], ["set", "Set adına göre", k => (K.urun(k.urunId)?.set || k.set || "").toLocaleLowerCase("tr"), 1]];
+    const liste = sirala(ham, "siraKart", SK);
     const chip = (alan, deger, ad) => `<button class="chip ${filtre[alan] === deger ? "aktif" : ""}" data-filtre="${alan}" data-deger="${esc(deger)}">${esc(ad)}</button>`;
     return `
     <div class="arama"><input id="kart-ara" placeholder="Kartlarımda ara…" value="${esc(filtre.kartArama)}"></div>
-    <div class="chip-sira" style="margin-top:10px">${chip("kartDurum", "elimde", "Elimde")}${chip("kartDurum", "satildi", "Satıldı")}${chip("kartDurum", "hepsi", "Hepsi")}</div>
+    ${aracBar("siraKart", SK)}
+    <div class="chip-sira">${chip("kartDurum", "elimde", "Elimde")}${chip("kartDurum", "satildi", "Satıldı")}${chip("kartDurum", "hepsi", "Hepsi")}</div>
     <div class="chip-sira">${chip("kartKonum", "hepsi", "Tüm konumlar")}${d.ayar.konumlar.map(x => chip("kartKonum", x, x)).join("")}</div>
     ${liste.length ? `<div class="kart-grid">${liste.map(k => { const h = kartHesap(k); return `
       <button class="kutu ${enUst.has(k.id) ? "holo" : ""}" data-kart="${k.id}">
         <div class="resim"><img ${RS(k.urunId, false, k.foto)} loading="lazy" alt="">${k.durum === "satildi" ? `<span class="rozet satildi">SATILDI</span>` : k.maliyetYok ? `<span class="rozet">UZUN VADE</span>` : k.konum ? `<span class="rozet">${esc(k.konum)}</span>` : ""}</div>
         <div class="bilgi"><div class="ad">${esc(h.u?.ad || k.ad)}${h.adet > 1 ? ` ×${h.adet}` : ""}</div><div class="set">${k.varyant && k.varyant !== "N" ? esc(K.varyantAdi(k.varyant)) + " • " : ""}${esc(h.u?.set || k.set || "")}</div>
         <div class="fiyat-sira"><span class="fiyat">${k.durum === "satildi" ? fP(h.satisTL) : fP(h.degerTL)}</span>${karHtml(h.karTL)}</div></div>
-      </button>`; }).join("")}</div>` : `<div class="bos"><big>🔍</big>Bu filtrede kart yok.</div>`}`;
+      </button>`; }).join("")}</div>` : `<div class="bos"><big>🔍</big>Bu filtrede kart yok.${filtre.dil !== "hepsi" ? `<br>Dil filtresi: ${DIL_AD[filtre.dil]}` : ""}</div>`}`;
   },
   slab() {
     const tum = slablarF(), q = filtre.slabSirket;
     const enUst = new Set(tum.filter(k => k.durum !== "satildi").map(k => [k.id, kartHesap(k).degerTL || 0]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]));
-    const liste = tum.filter(k => (filtre.slabDurum === "hepsi" || k.durum === filtre.slabDurum) && (q === "hepsi" || k.slab.sirket === q)).sort((a, b) => (kartHesap(b).degerTL ?? -1) - (kartHesap(a).degerTL ?? -1));
+    const SD = k => { const h = kartHesap(k); return k.durum === "satildi" ? h.satisTL : h.degerTL; }, NOT = k => parseFloat(k.slab.not) || null;
+    const SS = [["deger_az", "Değer: yüksekten düşüğe", SD, -1], ["deger_ar", "Değer: düşükten yükseğe", SD, 1], ["not_az", "Not: yüksekten düşüğe", NOT, -1], ["not_ar", "Not: düşükten yükseğe", NOT, 1],
+      ["yeni", "En yeni eklenen", tarihOf, -1], ["eski", "En eski eklenen", tarihOf, 1], ["ad", "İsim (A → Z)", k => adOf(k, K.urun(k.urunId)), 1]];
+    const liste = sirala(tum.filter(k => dilUyar(k.urunId) && (filtre.slabDurum === "hepsi" || k.durum === filtre.slabDurum) && (q === "hepsi" || k.slab.sirket === q)), "siraSlab", SS);
     const elde = tum.filter(k => k.durum !== "satildi"), hs = elde.map(kartHesap);
     const toplam = hs.reduce((t, h) => t + (h.degerTL || 0), 0), maliyet = hs.reduce((t, h) => t + (h.maliyetTL || 0), 0), degersiz = hs.filter(h => h.piyasaUSD == null).length;
     const sirketler = [...new Set(tum.map(k => k.slab.sirket))];
     const chip = (alan, deger, ad) => `<button class="chip ${filtre[alan] === deger ? "aktif" : ""}" data-filtre="${alan}" data-deger="${esc(deger)}">${esc(ad)}</button>`;
     return `
     <div class="istat-grid"><div class="istat buyuk"><div class="baslik">Slab koleksiyonumun değeri</div><div class="deger" data-sayac="${toplam}">${fP(toplam)}</div><div class="alt">${fDiger(toplam)} • ${elde.length} slab${maliyet ? ` • maliyet ${fP(maliyet)}` : ""}${degersiz ? ` • ⚠️ ${degersiz} tanesinin değeri girilmedi` : ""}</div>${elde.length ? `<button class="btn ana tam" data-slab-toplu="1" style="margin-top:12px">⟳ Değerleri güncelle</button>` : ""}</div></div>
-    <div class="chip-sira" style="margin-top:10px">${chip("slabDurum", "elimde", "Elimde")}${chip("slabDurum", "satildi", "Satıldı")}${chip("slabDurum", "hepsi", "Hepsi")}</div>
+    ${aracBar("siraSlab", SS)}
+    <div class="chip-sira">${chip("slabDurum", "elimde", "Elimde")}${chip("slabDurum", "satildi", "Satıldı")}${chip("slabDurum", "hepsi", "Hepsi")}</div>
     ${sirketler.length > 1 ? `<div class="chip-sira">${chip("slabSirket", "hepsi", "Tüm şirketler")}${sirketler.map(x => chip("slabSirket", x, x)).join("")}</div>` : ""}
     ${liste.length ? `<div class="kart-grid slab-grid">${liste.map(k => { const h = kartHesap(k); return `
       <button class="kutu slab-kutu ${enUst.has(k.id) ? "holo" : ""}" data-kart="${k.id}">
@@ -419,9 +467,12 @@ const SAYFALAR = {
     <p class="ipucu">Graded fiyatlar için ücretsiz otomatik kaynak yok; değeri sen giriyorsun. Kartı açınca eBay'de satılanlar, PriceCharting ve Collectr butonlarıyla tek dokunuşla bakıp “Değeri güncelle” ile yazabilirsin.</p>`;
   },
   sealed() {
-    const liste = sealedF().filter(s => { const h = sealedHesap(s); return filtre.sealedDurum === "hepsi" || (filtre.sealedDurum === "duran" ? h.kalan > 0 : h.kalan === 0); });
+    const KS = [["deger_az", "Değer: yüksekten düşüğe", s => sealedHesap(s).kalanDegerTL, -1], ["deger_ar", "Değer: düşükten yükseğe", s => sealedHesap(s).kalanDegerTL, 1], ["harcama", "En çok harcanan", s => sealedHesap(s).maliyetTL, -1],
+      ["adet", "En çok duran adet", s => sealedHesap(s).kalan, -1], ["yeni", "En yeni eklenen", tarihOf, -1], ["eski", "En eski eklenen", tarihOf, 1], ["ad", "İsim (A → Z)", s => adOf(s, K.urun(s.urunId)), 1]];
+    const liste = sirala(sealedF().filter(s => { const h = sealedHesap(s); return dilUyar(s.urunId) && (filtre.sealedDurum === "hepsi" || (filtre.sealedDurum === "duran" ? h.kalan > 0 : h.kalan === 0)); }), "siraSealed", KS);
     const chip = (deger, ad) => `<button class="chip ${filtre.sealedDurum === deger ? "aktif" : ""}" data-filtre="sealedDurum" data-deger="${deger}">${ad}</button>`;
     return `
+    ${aracBar("siraSealed", KS)}
     <div class="chip-sira">${chip("hepsi", "Hepsi")}${chip("duran", "Elimde duran")}${chip("biten", "Bitenler")}</div>
     ${liste.length ? `<div class="kart-grid">${liste.map(s => { const h = sealedHesap(s); const p = v => (h.adet ? (100 * v / h.adet) : 0).toFixed(1); return `
       <button class="kutu sealed" data-sealed="${s.id}">
@@ -430,7 +481,7 @@ const SAYFALAR = {
         <div class="bar"><i class="ac" style="width:${p(h.acilan)}%"></i><i class="sat" style="width:${p(h.satilan)}%"></i><i class="tut" style="width:${p(h.kalan)}%"></i></div>
         <div class="efsane"><span><b style="background:#fff"></b>${h.acilan} açıldı</span><span><b style="background:#e3350d"></b>${h.satilan} satıldı</span><span><b style="background:#777"></b>${h.kalan} duruyor</span></div>
         <div class="fiyat-sira">${h.maliyetTL == null ? `<span class="fiyat">${fP(h.kalanDegerTL)}</span><span class="kar" style="color:#9a9a9a">uzun vade</span>` : `<span class="fiyat">${fP(h.maliyetTL)}</span><span class="kar" style="color:#9a9a9a">harcandı</span>`}</div></div>
-      </button>`; }).join("")}</div>` : `<div class="bos"><big>📦</big>Kapalı ürün eklemedin.<br>＋ butonundan “Kapalı ürün” seç.</div>`}`;
+      </button>`; }).join("")}</div>` : `<div class="bos"><big>📦</big>${sealedF().length ? "Bu filtrede kapalı ürün yok." : "Kapalı ürün eklemedin.<br>＋ butonundan “Kapalı ürün” seç."}</div>`}`;
   },
   ayarlar() {
     const d = V.veri(), kb = kurBilgi(), m = K.meta();
@@ -494,7 +545,7 @@ function ciz() {
 document.querySelectorAll(".altnav button").forEach(b => b.addEventListener("click", () => { aktifSayfa = b.dataset.git; ciz(); window.scrollTo(0, 0); }));
 
 $("#sayfa").addEventListener("click", e => {
-  const f = e.target.closest("[data-filtre]"); if (f) { filtre[f.dataset.filtre] = f.dataset.deger; ciz(); return; }
+  const f = e.target.closest("[data-filtre]"); if (f) { filtre[f.dataset.filtre] = f.dataset.deger; if (KALICI.includes(f.dataset.filtre)) filtreKaydet(); ciz(); return; }
   if (e.target.closest("[data-slab-toplu]")) return slabTopluGuncelle();
   if (e.target.closest("[data-master-yeni]")) return masterYeni();
   if (e.target.closest("[data-istek-yeni]")) return ekleAc(istekTipi(), "", "istek");
@@ -547,13 +598,14 @@ let basiliZaman = null;
 $("#sayfa").addEventListener("touchstart", e => { const k = e.target.closest("[data-master-kart]"); if (!k || e.target.closest("button")) return; basiliZaman = setTimeout(() => { basiliZaman = null; masterMenu(k.dataset.masterKart); }, 550); }, { passive: true });
 ["touchend", "touchmove", "touchcancel"].forEach(ev => $("#sayfa").addEventListener(ev, () => { clearTimeout(basiliZaman); basiliZaman = null; }, { passive: true }));
 $("#sayfa").addEventListener("input", e => { if (e.target.id === "kart-ara") { filtre.kartArama = e.target.value; const pos = e.target.selectionStart; ciz(); const i = $("#kart-ara"); i.focus(); i.setSelectionRange(pos, pos); } });
+$("#sayfa").addEventListener("change", e => { const s = e.target.closest("[data-sira]"); if (s) { filtre[s.dataset.sira] = s.value; filtreKaydet(); const y = window.scrollY; ciz(); window.scrollTo(0, y); } });
 $("#sayfa").addEventListener("change", async e => { if (e.target.id === "yedek-yukle" && e.target.files[0]) { try { await V.yedekYukle(e.target.files[0]); bildir("Yedek yüklendi"); } catch (er) { alert(er.message); } } });
 
 async function guncellemeyiZorla() {
   try { const r = await navigator.serviceWorker?.getRegistrations(); for (const x of r || []) await x.unregister(); for (const k of await caches.keys()) if (k !== "hugolizm-resim") await caches.delete(k); } catch {}
   location.reload();
 }
-const SURUM = "v18 • 12 Aralık 2026";
+const SURUM = "v19 • 14 Aralık 2026";
 
 // ---------- ekleme akışı
 $("#fab").addEventListener("click", () => ekleAc());
