@@ -381,3 +381,7 @@ table.degisim td:first-child { font-weight: 800; }
 .carpan-sira .chip { padding: 7px 11px; font-size: 13px; font-weight: 700; }
 .carpan-sira .chip.aktif { background: #fff; color: #000; border-color: #fff; }
 .carpan-sira input { flex: none; width: 64px; padding: 7px 8px; border-radius: 999px; text-align: center; font-size: 13px; }
+
+/* v26: arama sonuç sayısı + daha fazla */
+.sonuc-sayi { grid-column: 1 / -1; font-size: 12px; color: var(--soluk); padding: 2px 2px 4px; }
+.daha-fazla { grid-column: 1 / -1; margin-top: 4px; }

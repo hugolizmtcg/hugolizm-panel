@@ -616,7 +616,7 @@ async function guncellemeyiZorla() {
   try { const r = await navigator.serviceWorker?.getRegistrations(); for (const x of r || []) await x.unregister(); for (const k of await caches.keys()) if (k !== "hugolizm-resim") await caches.delete(k); } catch {}
   location.reload();
 }
-const SURUM = "v25 • 16 Aralık 2026";
+const SURUM = "v26 • 17 Aralık 2026";
 
 // ---------- ekleme akışı
 $("#fab").addEventListener("click", () => ekleAc());
@@ -629,11 +629,19 @@ function ekleAc(tip = "kart", onSorgu = "", mod = "kayit") {
     <label class="btn tam tara-btn" id="tara-lbl" style="margin-top:10px;text-transform:none;letter-spacing:0;color:inherit;font-size:15px">📷 Kartı kamerayla tara (beta)<input type="file" id="tara-dosya" accept="image/*" capture="environment" hidden></label>
     <p class="ipucu" id="ses-ipucu">${sesVar() ? "🎤 Mikrofona bas ve söyle: “151 Charizard ex 199, 85 dolara aldım”" : "İpucu: klavyedeki mikrofonla da yazdırabilirsin."}</p>
     <div id="sonuclar" class="sonuc-grid"></div>`, kok => {
-    let aktifTip = tip, sesVerisi = null, aktifDil = "hepsi";
+    let aktifTip = tip, sesVerisi = null, aktifDil = "hepsi", tumSonuc = [], gosterilen = 60;
     const ara = () => {
       const q = $("#katalog-ara", kok).value;
-      const r = K.ara(q, aktifTip === "slab" ? "kart" : aktifTip, 30, aktifDil);
-      $("#sonuclar", kok).innerHTML = !q.trim() ? "" : r.length ? r.map(u => `<button class="sonuc ${u.tip === "sealed" ? "sealed" : ""}" data-sec="${u.id}"><img ${RS(u.id)} loading="lazy" alt=""><div><b>${esc(u.ad)}</b>${u.dil === "JP" ? "🇯🇵 " : ""}${esc(u.setKisa || u.set)}<br><em>${u.piyasa != null ? fUSD(u.piyasa) : "fiyat yok"}</em></div></button>`).join("") : `<div class="yukleniyor" style="grid-column:1/-1">Sonuç yok. Daha kısa yaz ya da set adını ekle.</div>`;
+      // tüm eşleşmeler bulunur; 60 tane gösterilir, "Daha fazla" ile devamı yüklenir
+      gosterilen = 60; tumSonuc = q.trim() ? K.ara(q, aktifTip === "slab" ? "kart" : aktifTip, gosterilen, aktifDil) : [];
+      sonucCiz();
+    };
+    const sonucKutu = u => `<button class="sonuc ${u.tip === "sealed" ? "sealed" : ""}" data-sec="${u.id}"><img ${RS(u.id)} loading="lazy" alt=""><div><b>${esc(u.ad)}</b>${u.dil === "JP" ? "🇯🇵 " : ""}${esc(u.setKisa || u.set)}<br><em>${u.piyasa != null ? fUSD(u.piyasa) : "fiyat yok"}</em></div></button>`;
+    const sonucCiz = () => {
+      const q = $("#katalog-ara", kok).value, toplam = tumSonuc.toplam ?? tumSonuc.length, kalan = toplam - gosterilen;
+      $("#sonuclar", kok).innerHTML = !q.trim() ? "" : tumSonuc.length ? `<div class="sonuc-sayi">${toplam.toLocaleString("tr-TR")} sonuç${toplam > 60 ? " • aradığını göremiyorsan set adı ya da numara ekle (örn. “151 199”)" : ""}</div>` + tumSonuc.slice(0, gosterilen).map(sonucKutu).join("")
+        + (kalan > 0 ? `<button class="btn tam daha-fazla" id="daha-fazla">Daha fazla göster (${kalan.toLocaleString("tr-TR")} sonuç daha)</button>` : "")
+        : `<div class="yukleniyor" style="grid-column:1/-1">Sonuç yok. Daha kısa yaz ya da set adını ekle.</div>`;
     };
     $("#katalog-ara", kok).addEventListener("input", ara);
     kok.querySelectorAll("[data-dil]").forEach(b => b.addEventListener("click", () => { aktifDil = b.dataset.dil; kok.querySelectorAll("[data-dil]").forEach(x => x.classList.toggle("aktif", x === b)); ara(); }));
@@ -659,6 +667,7 @@ function ekleAc(tip = "kart", onSorgu = "", mod = "kayit") {
       e.target.value = "";
     });
     $("#sonuclar", kok).addEventListener("click", e => {
+      if (e.target.closest("#daha-fazla")) { gosterilen += 60; tumSonuc = K.ara($("#katalog-ara", kok).value, aktifTip === "slab" ? "kart" : aktifTip, gosterilen, aktifDil); sonucCiz(); return; }
       const b = e.target.closest("[data-sec]"); if (!b) return;
       const u = K.urun(b.dataset.sec);
       if (mod === "istek") return istekForm(null, u);

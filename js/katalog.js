@@ -57,7 +57,9 @@ export function ara(sorgu, tip = "kart", limit = 30, dil = "hepsi") {
     sonuc.push([puan, i]);
   }
   sonuc.sort((a, b) => b[0] - a[0]);
-  return sonuc.slice(0, limit).map(([, i]) => urun(IX[i][0]));
+  const r = (limit ? sonuc.slice(0, limit) : sonuc).map(([, i]) => urun(IX[i][0])); // limit 0 = hepsi
+  r.toplam = sonuc.length; // toplam eşleşme sayısı (sadece limit kadarı nesneye çevrilir)
+  return r;
 }
 
 // Kamera taramasından: "199/165" numarası + okunan kelimelerle kart bul
