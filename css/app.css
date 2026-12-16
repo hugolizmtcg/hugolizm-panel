@@ -347,3 +347,18 @@ table.degisim td:first-child { font-weight: 800; }
 /* boş durumlar daha yumuşak */
 .bos { background: rgba(255,255,255,.02); }
 @media (prefers-reduced-motion: reduce) { .btn, .chip, .kutu, .liste-satir, .altnav button span { transition: none; } }
+
+/* ---------- v21: vitrin yönetim sayfası ---------- */
+.v-yonet-bas { margin-top: 10px; }
+.v-ozet { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.v-ozet > div { background: var(--kart); border: 1px solid var(--cizgi); border-radius: 14px; padding: 10px 12px; }
+.v-ozet > div.genis { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; }
+.v-ozet span { display: block; font-size: 11px; color: var(--soluk); text-transform: uppercase; letter-spacing: .5px; }
+.v-ozet b { font-size: 20px; }
+.v-ozet .genis b { font-size: 22px; }
+.v-ozet b.yesil { color: var(--yesil); }
+.v-durum-rozet { position: absolute; top: 10px; left: 10px; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; background: rgba(0,0,0,.8); color: var(--yesil); border: 1px solid rgba(46,204,113,.6); }
+.v-durum-rozet.rezerve { background: rgba(255,255,255,.9); color: #000; border-color: #fff; }
+.v-durum-rozet.satildi { background: var(--vurgu); color: #fff; border-color: var(--vurgu); }
+.v-kalem { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; background: rgba(0,0,0,.6); border: 1px solid rgba(255,255,255,.2); }
+.v-urun.v-yonet.satildi .v-gorsel, .v-urun.v-yonet.satildi .v-bilgi { opacity: .5; }

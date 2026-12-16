@@ -616,7 +616,7 @@ async function guncellemeyiZorla() {
   try { const r = await navigator.serviceWorker?.getRegistrations(); for (const x of r || []) await x.unregister(); for (const k of await caches.keys()) if (k !== "hugolizm-resim") await caches.delete(k); } catch {}
   location.reload();
 }
-const SURUM = "v20 • 16 Aralık 2026";
+const SURUM = "v21 • 16 Aralık 2026";
 
 // ---------- ekleme akışı
 $("#fab").addEventListener("click", () => ekleAc());
@@ -879,14 +879,17 @@ function vitrinUrunAc(id) {
 
 // sahibin düzenlediği sayfa
 function vitrinYonetSayfa() {
-  const l = vitrinler(), sat = l.filter(x => x.durum !== "satildi");
-  return `<h2>⌂ Vitrinim</h2>
-    <div class="istat-grid"><div class="istat"><div class="baslik">Satışta</div><div class="deger">${sat.length}</div></div><div class="istat"><div class="baslik">Vitrin toplamı</div><div class="deger">${tl0.format(sat.reduce((t, x) => t + vTL(x), 0))}</div></div></div>
-    <button class="btn ana tam v-ac-btn" data-v-kilitle>🔒 Vitrini aç (müşteri görünümü)</button>
+  const l = [...vitrinler()].sort((a, b) => (a.durum === "satildi") - (b.durum === "satildi") || (b.olusturma || "").localeCompare(a.olusturma || ""));
+  const sat = l.filter(x => x.durum !== "satildi"), rez = l.filter(x => x.durum === "rezerve").length, satildi = l.length - sat.length;
+  return `<div class="v-bas v-yonet-bas"><img src="icons/logo.png" alt=""><div><b>Vitrinim</b><span>Müşteriler bu ürünleri ve senin fiyatlarını görür</span></div></div>
+    <div class="v-ozet"><div><span>Satışta</span><b>${sat.length - rez}</b></div><div><span>Rezerve</span><b>${rez}</b></div><div><span>Satıldı</span><b>${satildi}</b></div><div class="genis"><span>Vitrin toplamı</span><b class="yesil">${tl0.format(sat.reduce((t, x) => t + vTL(x), 0))}</b></div></div>
+    <button class="btn ana tam v-ac-btn" data-v-kilitle>🔒 Vitrini aç • müşteri görünümü</button>
     <div class="btn-sira"><button class="btn" data-v-koleksiyon>＋ Koleksiyonumdan</button><button class="btn" data-v-katalog>＋ Katalogdan</button></div>
-    <p class="ipucu">Vitrini açınca uygulamanın geri kalanı kilitlenir; müşteri sadece buradaki ürünleri ve senin yazdığın fiyatları görür. Geri dönmek için sağ alttaki 🔒 ve şifren.</p>
-    ${l.length ? l.map(x => `<button class="liste-satir v-satir ${x.durum}" data-v-duzenle="${x.id}"><div class="v-mini">${vGorsel(x)}</div><div class="orta"><b>${esc(x.ad || "")}</b><span>${V_TIP[x.tip]}${x.tip === "slab" && x.slab ? " • " + esc(slabAd(x)) : ""} • ${V_DURUM[x.durum]}${x.not ? " • " + esc(x.not) : ""}</span></div><div class="sag"><b>${vFiyat(x)}</b></div></button>`).join("")
-      : `<div class="bos">Vitrin boş. Koleksiyonundan ya da katalogdan ürün ekle, fiyatını sen belirle.</div>`}`;
+    ${l.length ? `<p class="ipucu" style="margin:14px 2px 10px">Ürüne dokun → fiyatı, notu ya da durumu değiştir.</p>
+    <div class="v-grid">${l.map(x => `<button class="v-urun v-yonet ${x.tip} ${x.durum}" data-v-duzenle="${x.id}"><div class="v-gorsel">${vGorsel(x)}<span class="v-durum-rozet ${x.durum}">${V_DURUM[x.durum]}</span><span class="v-kalem">✎</span></div>
+      <div class="v-bilgi"><b>${esc(kartAdKisa(x.ad || ""))}</b><span>${V_TIP[x.tip]}${x.tip === "slab" && x.slab ? " • " + esc(slabAd(x)) : ""}</span>${x.not ? `<em>${esc(x.not)}</em>` : ""}<div class="v-fiyat">${vFiyat(x)}</div></div></button>`).join("")}</div>`
+      : `<div class="bos" style="margin-top:14px">Vitrin boş. Koleksiyonundan ya da katalogdan ürün ekle, fiyatını sen belirle.</div>`}
+    <p class="ipucu" style="margin-top:14px">Vitrini açınca uygulamanın geri kalanı kilitlenir. Geri dönmek için sağ alttaki 🔒 ve şifren.</p>`;
 }
 function vitrinAc() {
   if (!vitrinler().length) { aktifSayfa = "vitrinYonet"; ciz(); window.scrollTo(0, 0); return bildir("Önce vitrine ürün ekle"); }
