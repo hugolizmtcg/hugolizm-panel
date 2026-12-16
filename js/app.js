@@ -616,7 +616,7 @@ async function guncellemeyiZorla() {
   try { const r = await navigator.serviceWorker?.getRegistrations(); for (const x of r || []) await x.unregister(); for (const k of await caches.keys()) if (k !== "hugolizm-resim") await caches.delete(k); } catch {}
   location.reload();
 }
-const SURUM = "v21 • 16 Aralık 2026";
+const SURUM = "v22 • 16 Aralık 2026";
 
 // ---------- ekleme akışı
 $("#fab").addEventListener("click", () => ekleAc());
@@ -845,6 +845,8 @@ const tl0 = new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY",
 const pinHash = async p => { const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("hugolizm-vitrin:" + p)); return [...new Uint8Array(h)].map(x => x.toString(16).padStart(2, "0")).join(""); };
 const vitrinler = () => V.veri().vitrin || [];
 const vTL = x => (x.para === "USD" ? x.fiyat * guncelKur() : Number(x.fiyat) || 0);
+// toplam: üstteki ₺/$ seçimine göre
+const vToplam = l => { const tl = l.reduce((t, x) => t + vTL(x), 0); return MOD === "USD" ? fUSD(tl / guncelKur()) : tl0.format(tl); };
 const vFiyat = x => (x.para === "USD" ? fUSD(x.fiyat) : tl0.format(x.fiyat || 0));
 const V_TIP = { kart: "Kart", slab: "Slab", sealed: "Kapalı ürün" };
 const V_DURUM = { satista: "Satışta", rezerve: "Rezerve", satildi: "Satıldı" };
@@ -882,7 +884,7 @@ function vitrinYonetSayfa() {
   const l = [...vitrinler()].sort((a, b) => (a.durum === "satildi") - (b.durum === "satildi") || (b.olusturma || "").localeCompare(a.olusturma || ""));
   const sat = l.filter(x => x.durum !== "satildi"), rez = l.filter(x => x.durum === "rezerve").length, satildi = l.length - sat.length;
   return `<div class="v-bas v-yonet-bas"><img src="icons/logo.png" alt=""><div><b>Vitrinim</b><span>Müşteriler bu ürünleri ve senin fiyatlarını görür</span></div></div>
-    <div class="v-ozet"><div><span>Satışta</span><b>${sat.length - rez}</b></div><div><span>Rezerve</span><b>${rez}</b></div><div><span>Satıldı</span><b>${satildi}</b></div><div class="genis"><span>Vitrin toplamı</span><b class="yesil">${tl0.format(sat.reduce((t, x) => t + vTL(x), 0))}</b></div></div>
+    <div class="v-ozet"><div><span>Satışta</span><b>${sat.length - rez}</b></div><div><span>Rezerve</span><b>${rez}</b></div><div><span>Satıldı</span><b>${satildi}</b></div><div class="genis"><span>Vitrin toplamı</span><b class="yesil">${vToplam(sat)}</b></div></div>
     <button class="btn ana tam v-ac-btn" data-v-kilitle>🔒 Vitrini aç • müşteri görünümü</button>
     <div class="btn-sira"><button class="btn" data-v-koleksiyon>＋ Koleksiyonumdan</button><button class="btn" data-v-katalog>＋ Katalogdan</button></div>
     ${l.length ? `<p class="ipucu" style="margin:14px 2px 10px">Ürüne dokun → fiyatı, notu ya da durumu değiştir.</p>
