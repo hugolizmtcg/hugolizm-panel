@@ -362,3 +362,15 @@ table.degisim td:first-child { font-weight: 800; }
 .v-durum-rozet.satildi { background: var(--vurgu); color: #fff; border-color: var(--vurgu); }
 .v-kalem { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; background: rgba(0,0,0,.6); border: 1px solid rgba(255,255,255,.2); }
 .v-urun.v-yonet.satildi .v-gorsel, .v-urun.v-yonet.satildi .v-bilgi { opacity: .5; }
+
+/* v23: vitrinde dolar büyük, TL küçük */
+.v-fiyat, .v-detay-fiyat { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.v-detay-fiyat { justify-content: center; }
+.v-fiyat .v-tl { font-size: 13px; font-weight: 700; color: #cfcfcf; }
+.v-detay-fiyat .v-tl { font-size: 18px; font-weight: 700; color: #cfcfcf; }
+.v-detay-fiyat small { flex-basis: 100%; }
+.v-satir .sag .v-tl { display: block; font-size: 11px; color: var(--soluk); }
+.v-bilgi .v-fiyat .v-usd, .v-fiyat .v-usd { font-size: 20px; font-weight: 800; color: var(--yesil); overflow: visible; }
+.v-detay-fiyat .v-usd { font-size: 36px; font-weight: 900; color: var(--yesil); }
+.v-bilgi .v-fiyat .v-tl { font-size: 13px; font-weight: 700; color: #cfcfcf; overflow: visible; }
+.v-urun.satildi .v-fiyat .v-usd { color: var(--soluk); }

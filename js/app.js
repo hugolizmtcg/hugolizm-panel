@@ -616,7 +616,7 @@ async function guncellemeyiZorla() {
   try { const r = await navigator.serviceWorker?.getRegistrations(); for (const x of r || []) await x.unregister(); for (const k of await caches.keys()) if (k !== "hugolizm-resim") await caches.delete(k); } catch {}
   location.reload();
 }
-const SURUM = "v22 • 16 Aralık 2026";
+const SURUM = "v23 • 16 Aralık 2026";
 
 // ---------- ekleme akışı
 $("#fab").addEventListener("click", () => ekleAc());
@@ -847,7 +847,10 @@ const vitrinler = () => V.veri().vitrin || [];
 const vTL = x => (x.para === "USD" ? x.fiyat * guncelKur() : Number(x.fiyat) || 0);
 // toplam: üstteki ₺/$ seçimine göre
 const vToplam = l => { const tl = l.reduce((t, x) => t + vTL(x), 0); return MOD === "USD" ? fUSD(tl / guncelKur()) : tl0.format(tl); };
-const vFiyat = x => (x.para === "USD" ? fUSD(x.fiyat) : tl0.format(x.fiyat || 0));
+// vitrinde önce büyük dolar, yanında TL; çevrilen taraf "≈" ile
+const usdKisa = n => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: n >= 100 ? 0 : 2 }).format(n);
+const vFiyat = x => { const usd = x.para === "USD" ? Number(x.fiyat) : (Number(x.fiyat) || 0) / guncelKur(), tl = vTL(x);
+  return `<span class="v-usd">${x.para === "USD" ? "" : "≈ "}${usdKisa(usd)}</span><span class="v-tl">${x.para === "USD" ? "≈ " : ""}${tl0.format(tl)}</span>`; };
 const V_TIP = { kart: "Kart", slab: "Slab", sealed: "Kapalı ürün" };
 const V_DURUM = { satista: "Satışta", rezerve: "Rezerve", satildi: "Satıldı" };
 function vGorsel(x, buyuk = false) {
