@@ -374,3 +374,10 @@ table.degisim td:first-child { font-weight: 800; }
 .v-detay-fiyat .v-usd { font-size: 36px; font-weight: 900; color: var(--yesil); }
 .v-bilgi .v-fiyat .v-tl { font-size: 13px; font-weight: 700; color: #cfcfcf; overflow: visible; }
 .v-urun.satildi .v-fiyat .v-usd { color: var(--soluk); }
+
+/* v24: piyasa çarpanı */
+.carpan-sira { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 0 2px; scrollbar-width: none; }
+.carpan-sira > span { flex: none; font-size: 12px; color: var(--soluk); }
+.carpan-sira .chip { padding: 7px 11px; font-size: 13px; font-weight: 700; }
+.carpan-sira .chip.aktif { background: #fff; color: #000; border-color: #fff; }
+.carpan-sira input { flex: none; width: 64px; padding: 7px 8px; border-radius: 999px; text-align: center; font-size: 13px; }

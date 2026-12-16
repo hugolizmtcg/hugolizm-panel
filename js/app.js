@@ -616,7 +616,7 @@ async function guncellemeyiZorla() {
   try { const r = await navigator.serviceWorker?.getRegistrations(); for (const x of r || []) await x.unregister(); for (const k of await caches.keys()) if (k !== "hugolizm-resim") await caches.delete(k); } catch {}
   location.reload();
 }
-const SURUM = "v23 • 16 Aralık 2026";
+const SURUM = "v24 • 16 Aralık 2026";
 
 // ---------- ekleme akışı
 $("#fab").addEventListener("click", () => ekleAc());
@@ -967,7 +967,9 @@ function vitrinForm(id, yeni) {
     <div class="detay-ust"><div class="v-mini buyuk">${vGorsel(x)}</div><div class="bilgi"><b>${esc(x.ad || "")}</b><span>${esc(x.set || "")}</span><span>${V_TIP[x.tip]}${x.tip === "slab" && x.slab && !slabSec ? " • " + esc(slabAd(x)) : ""}</span></div></div>
     ${slabSec ? `<div class="iki"><div><label>Grading şirketi</label><select id="v-sirket">${SIRKETLER.map(([v, ad]) => `<option value="${v}" ${x.slab?.sirket === v ? "selected" : ""}>${ad}</option>`).join("")}</select></div><div><label>Not</label><select id="v-not-g">${NOTLAR.map(n => `<option ${String(x.slab?.not) === n ? "selected" : ""}>${n}</option>`).join("")}</select></div></div>` : ""}
     <label>Satış fiyatın</label><div class="iki"><input id="v-fiyat" inputmode="decimal" value="${x.fiyat ?? ""}" placeholder="0">${paraSecHtml("vitrin", x.para === "USD" ? "USD" : "TRY")}</div>
-    ${oneriTL ? `<button type="button" class="chip" id="v-oneri" style="margin-top:8px">Piyasa ≈ ${tl0.format(oneriTL)} (${fUSD(oneri)}) • kullan</button>` : ""}
+    ${oneriTL ? `<button type="button" class="chip" id="v-oneri" style="margin-top:8px">Piyasa ≈ ${tl0.format(oneriTL)} (${fUSD(oneri)}) • kullan</button>
+    <div class="carpan-sira"><span>Piyasanın</span>${[1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 2].map(m => `<button type="button" class="chip carpan" data-carpan="${m}">×${m}</button>`).join("")}<input id="v-carpan" inputmode="decimal" placeholder="×?" aria-label="Kendi çarpanın"></div>
+    <div class="ipucu" id="v-carpan-not"></div>` : ""}
     ${x.tip === "slab" && x.urunId ? gradedButon(x.urunId, x.slab, "v") : ""}
     <label>Not (müşteri görür)</label><input id="v-not" value="${esc(x.not || "")}" placeholder="örn. NM, pazarlık payı var, kutusu açılmamış">
     <label>Durum</label><div class="para-sec" id="v-durum">${Object.entries(V_DURUM).map(([k, a]) => `<button type="button" data-d="${k}" class="${x.durum === k ? "aktif" : ""}">${a}</button>`).join("")}</div>
@@ -976,6 +978,17 @@ function vitrinForm(id, yeni) {
     paraBagla(kok);
     let durum = x.durum;
     kok.querySelectorAll("#v-durum [data-d]").forEach(b => b.addEventListener("click", () => { durum = b.dataset.d; kok.querySelectorAll("#v-durum [data-d]").forEach(y => y.classList.toggle("aktif", y === b)); }));
+    // piyasa × çarpan: seçili para biriminde yuvarlayıp yaz
+    const carpanUygula = m => {
+      if (!(m > 0)) return;
+      const usd = oneri * m, tlMi = paraOku(kok, "vitrin") === "TRY";
+      const v = tlMi ? Math.round(usd * guncelKur() / 50) * 50 : usd >= 20 ? Math.round(usd) : Math.round(usd * 2) / 2;
+      $("#v-fiyat", kok).value = String(v).replace(".", ",");
+      kok.querySelectorAll("[data-carpan]").forEach(b => b.classList.toggle("aktif", Number(b.dataset.carpan) === m));
+      $("#v-carpan-not", kok).textContent = `Piyasa ${fUSD(oneri)} × ${m} = ${fUSD(usd)} ≈ ${tl0.format(usd * guncelKur())} → ${tlMi ? tl0.format(v) : fUSD(v)} yazıldı`;
+    };
+    kok.querySelectorAll("[data-carpan]").forEach(b => b.addEventListener("click", () => { $("#v-carpan", kok).value = ""; carpanUygula(Number(b.dataset.carpan)); }));
+    $("#v-carpan", kok)?.addEventListener("input", e => carpanUygula(Number(String(e.target.value).replace(",", ".").replace(/^[x×]/i, ""))));
     $("#v-oneri", kok)?.addEventListener("click", () => { $("#v-fiyat", kok).value = oneriTL; kok.querySelector('.para-sec[data-para="vitrin"] [data-p="TRY"]')?.click(); });
     $("#v-kaydet", kok).addEventListener("click", () => {
       const f = sayi($("#v-fiyat", kok).value); if (f == null || isNaN(f) || f <= 0) return bildir("Satış fiyatını yaz");
