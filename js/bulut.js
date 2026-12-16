@@ -51,3 +51,11 @@ export function bulutaYaz(veri, hemen = false) {
     bildirDurum();
   }, hemen ? 0 : 1500);
 }
+
+// Supabase Edge Function çağır (giriş yapmış kullanıcıyla)
+export async function fonksiyon(ad, body) {
+  if (!sb || !kullanici) throw new Error("Bulut girişi yok");
+  const { data, error } = await sb.functions.invoke(ad, { body });
+  if (error) { let m = error.message; try { const t = await error.context?.text?.(); if (t) m = (JSON.parse(t).error || t); } catch { } if (error.context?.status === 404) m = "404 not found"; throw new Error(m); }
+  return typeof data === "string" ? JSON.parse(data) : data;
+}

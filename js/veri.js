@@ -9,7 +9,7 @@ export function yukle() {
   try { durum = JSON.parse(localStorage.getItem(ANAHTAR)) || bos(); } catch { durum = bos(); }
   const b = bos();
   durum.ayar = { ...b.ayar, ...(durum.ayar || {}) };
-  durum.kartlar ||= []; durum.sealed ||= []; durum.masterler ||= []; durum.istekler ||= [];
+  durum.kartlar ||= []; durum.sealed ||= []; durum.masterler ||= []; durum.istekler ||= []; durum.vitrin ||= [];
   return durum;
 }
 export const veri = () => durum;
@@ -21,7 +21,7 @@ function kaydet() {
 export const degisince = f => dinleyiciler.add(f);
 // buluttan gelen daha yeni veriyi uygula (tekrar buluta yazmadan)
 export function disaridan(yeni) { durum = yeni; yukle_(); localStorage.setItem(ANAHTAR, JSON.stringify(durum)); }
-function yukle_() { const b = bos(); durum.ayar = { ...b.ayar, ...(durum.ayar || {}) }; durum.kartlar ||= []; durum.sealed ||= []; durum.masterler ||= []; durum.istekler ||= []; }
+function yukle_() { const b = bos(); durum.ayar = { ...b.ayar, ...(durum.ayar || {}) }; durum.kartlar ||= []; durum.sealed ||= []; durum.masterler ||= []; durum.istekler ||= []; durum.vitrin ||= []; }
 export const yeniId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 const simdi = () => new Date().toISOString();
@@ -41,6 +41,10 @@ export function masterSil(id) { durum.masterler = sil("masterler", id); kaydet()
 export function istekEkle(x) { const t = simdi(); durum.istekler.unshift({ id: yeniId(), olusturma: t, g: t, ...x }); kaydet(); }
 export function istekGuncelle(id, d) { const x = durum.istekler.find(y => y.id === id); Object.assign(x, d, { g: simdi() }); kaydet(); }
 export function istekSil(id) { durum.istekler = sil("istekler", id); kaydet(); }
+// Vitrin (dükkan): { id, kayitId?, urunId?, tip: "kart"|"slab"|"sealed", ad, set, foto?, slab?, fiyat, para: "TRY"|"USD", durum: "satista"|"rezerve"|"satildi", not }
+export function vitrinEkle(x) { const t = simdi(); const y = { id: yeniId(), olusturma: t, g: t, durum: "satista", ...x }; durum.vitrin.unshift(y); kaydet(); return y; }
+export function vitrinGuncelle(id, d) { const x = durum.vitrin.find(y => y.id === id); Object.assign(x, d, { g: simdi() }); kaydet(); }
+export function vitrinSil(id) { durum.vitrin = sil("vitrin", id); kaydet(); }
 export function ayarGuncelle(d) { Object.assign(durum.ayar, d); durum.ayarG = simdi(); kaydet(); }
 
 // İki cihazın verisini kayıt kayıt birleştir: her kayıtta en son değişen kazanır, silinenler silinmiş kalır.
@@ -50,7 +54,7 @@ export function birlestir(uzak) {
   const zaman = x => x.g || x.olusturma || "";
   const sln = { ...(uzak.silinen || {}), ...(durum.silinen || {}) };
   for (const [id, t] of Object.entries(uzak.silinen || {})) if (!durum.silinen?.[id] || durum.silinen[id] < t) sln[id] = t;
-  const once = JSON.stringify([durum.kartlar, durum.sealed, durum.ayar, durum.masterler, durum.istekler]);
+  const once = JSON.stringify([durum.kartlar, durum.sealed, durum.ayar, durum.masterler, durum.istekler, durum.vitrin]);
   const birles = (a, b) => {
     const m = new Map();
     for (const x of [...(b || []), ...(a || [])]) { const v = m.get(x.id); if (!v || zaman(x) > zaman(v)) m.set(x.id, x); }
@@ -66,9 +70,10 @@ export function birlestir(uzak) {
   }
   durum.masterler = mb;
   durum.istekler = birles(durum.istekler, uzak.istekler);
+  durum.vitrin = birles(durum.vitrin, uzak.vitrin);
   if ((uzak.ayarG || "") > (durum.ayarG || "")) { durum.ayar = { ...durum.ayar, ...uzak.ayar }; durum.ayarG = uzak.ayarG; }
-  const sonra = JSON.stringify([durum.kartlar, durum.sealed, durum.ayar, durum.masterler, durum.istekler]);
-  const uzakHali = JSON.stringify([birles(uzak.kartlar, []), birles(uzak.sealed, []), uzak.ayar, birles(uzak.masterler, []), birles(uzak.istekler, [])]);
+  const sonra = JSON.stringify([durum.kartlar, durum.sealed, durum.ayar, durum.masterler, durum.istekler, durum.vitrin]);
+  const uzakHali = JSON.stringify([birles(uzak.kartlar, []), birles(uzak.sealed, []), uzak.ayar, birles(uzak.masterler, []), birles(uzak.istekler, []), birles(uzak.vitrin, [])]);
   localStorage.setItem(ANAHTAR, JSON.stringify(durum));
   return { yerelDegisti: once !== sonra, yazGerek: sonra !== uzakHali || JSON.stringify(uzak.silinen || {}) !== JSON.stringify(sln) };
 }

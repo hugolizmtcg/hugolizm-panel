@@ -3,6 +3,7 @@ import * as K from "./katalog.js";
 import { kurYukle, guncelKur, kurBilgi, fTL, fUSD, tlYap } from "./kur.js";
 import { dinle, cozumle, sesVar } from "./ses.js";
 import * as B from "./bulut.js";
+import { gradedFiyat } from "./graded.js";
 import { kartiOku } from "./tara.js";
 import * as G from "./gecmis.js";
 
@@ -354,6 +355,7 @@ function istekAldim(id) {
 }
 
 const SAYFALAR = {
+  vitrinYonet() { return vitrinYonetSayfa(); },
   istek() { return istekSayfa(); },
   master() {
     const m = aktifMaster && (V.veri().masterler || []).find(x => x.id === aktifMaster);
@@ -497,6 +499,12 @@ const SAYFALAR = {
     <button class="btn ana tam" id="ayar-kaydet">Kaydet</button>
     <h2>Fiyat verisi</h2>
     <div class="istat"><div class="baslik">Kaynak</div><div class="alt" style="font-size:14px;color:#ddd;margin-top:6px">TCGplayer piyasa fiyatları (TCGCSV) • ${m ? m.urun.toLocaleString("tr-TR") + " ürün" : ""}<br>Son güncelleme: ${m ? new Date(m.guncelleme).toLocaleString("tr-TR") : "—"}<br>PriceCharting: her kartta “PriceCharting'de aç” butonu var. Abonelik anahtarı eklenince fiyatlar oradan da çekilecek.</div></div>
+    <h2>Vitrin</h2>
+    <div class="istat"><div class="baslik">Dükkan modu</div><div class="alt" style="font-size:14px;color:#ddd;margin-top:6px">${(d.vitrin || []).filter(x => x.durum !== "satildi").length} ürün satışta • şifre ${d.ayar.vitrinPin ? "belirlendi ✓" : "henüz belirlenmedi"}</div></div>
+    <div class="btn-sira"><button class="btn" data-v-yonet>⌂ Vitrini düzenle</button><button class="btn" data-v-pin>🔑 ${d.ayar.vitrinPin ? "Şifreyi değiştir" : "Şifre belirle"}</button></div>
+    <h2>Slab fiyatları (otomatik)</h2>
+    <div class="istat"><div class="baslik">Kaynak</div><div class="alt" style="font-size:14px;color:#ddd;margin-top:6px">PokemonPriceTracker • eBay satışlarından PSA, CGC, BGS, SGC, ACE, TAG… notlarına göre fiyat. Kendi Supabase fonksiyonun üzerinden çalışır, anahtarın uygulamada görünmez.</div></div>
+    <button class="btn tam" id="graded-test">🔎 Servisi test et</button><div id="graded-test-sonuc" class="ipucu"></div>
     <h2>Bulut senkronu</h2>
     <div class="istat"><div class="bulut-durum"><span class="nokta ${B.bulutDurum().bagli ? "acik" : B.bulutDurum().hata ? "hata" : ""}"></span><b>${esc(B.bulutDurum().yazi)}</b></div>${B.bulutDurum().hata ? `<div class="alt">${esc(B.bulutDurum().hata)}</div>` : ""}<div class="alt">Telefon ve bilgisayarda aynı verileri görmek için. Kurulum: Supabase hesabı → proje adresi ve “anon public” anahtarı.</div></div>
     ${!B.bulutAyar().url ? `<label>Supabase proje adresi</label><input id="sb-url" placeholder="https://xxxx.supabase.co"><label>Anon public anahtar</label><input id="sb-anahtar" placeholder="eyJhbGciOi…"><button class="btn ana tam" id="sb-bagla">Bağla</button>`
@@ -535,16 +543,19 @@ if (!azHareket) {
   ["pointerup", "pointercancel", "pointerout"].forEach(t => $("#sayfa").addEventListener(t, e => { if (t !== "pointerout" || !e.target.closest(".kutu, .master-kart")?.contains(e.relatedTarget)) birak(e); }));
 }
 function ciz() {
-  $("#sayfa").innerHTML = (!["ayarlar", "istek", "master"].includes(aktifSayfa) ? pfBar() : "") + SAYFALAR[aktifSayfa]();
+  document.body.classList.toggle("vitrin-modu", vitrinKilit);
+  if (vitrinKilit) { $("#sayfa").innerHTML = vitrinSayfa(); $("#kur-etiket").textContent = "Satıştaki ürünler"; return; }
+  $("#sayfa").innerHTML = (!["ayarlar", "istek", "master", "vitrinYonet"].includes(aktifSayfa) ? pfBar() : "") + SAYFALAR[aktifSayfa]();
   sayacOynat();
   if (aktifSayfa === "koleksiyon") kolDoldur();
   if (aktifSayfa === "istek") istekDoldur();
-  document.querySelectorAll(".altnav button").forEach(b => b.classList.toggle("aktif", b.dataset.git === aktifSayfa));
+  document.querySelectorAll(".altnav button").forEach(b => b.classList.toggle("aktif", b.dataset.git === (aktifSayfa === "vitrinYonet" ? "vitrin" : aktifSayfa)));
   const kb = kurBilgi(); $("#kur-etiket").textContent = `1 $ = ${guncelKur().toFixed(2)} ₺ • ${PF === "hepsi" ? "Tüm portföyler" : PF} • ${kartlarF().length} kart, ${slablarF().length} slab, ${sealedF().length} kapalı`;
 }
-document.querySelectorAll(".altnav button").forEach(b => b.addEventListener("click", () => { aktifSayfa = b.dataset.git; ciz(); window.scrollTo(0, 0); }));
+document.querySelectorAll(".altnav button").forEach(b => b.addEventListener("click", () => { if (b.dataset.git === "vitrin") return vitrinAc(); aktifSayfa = b.dataset.git; ciz(); window.scrollTo(0, 0); }));
 
 $("#sayfa").addEventListener("click", e => {
+  if (vitrinTikla(e)) return;
   const f = e.target.closest("[data-filtre]"); if (f) { filtre[f.dataset.filtre] = f.dataset.deger; if (KALICI.includes(f.dataset.filtre)) filtreKaydet(); ciz(); return; }
   if (e.target.closest("[data-slab-toplu]")) return slabTopluGuncelle();
   if (e.target.closest("[data-master-yeni]")) return masterYeni();
@@ -605,13 +616,13 @@ async function guncellemeyiZorla() {
   try { const r = await navigator.serviceWorker?.getRegistrations(); for (const x of r || []) await x.unregister(); for (const k of await caches.keys()) if (k !== "hugolizm-resim") await caches.delete(k); } catch {}
   location.reload();
 }
-const SURUM = "v19 • 14 Aralık 2026";
+const SURUM = "v20 • 16 Aralık 2026";
 
 // ---------- ekleme akışı
 $("#fab").addEventListener("click", () => ekleAc());
 function ekleAc(tip = "kart", onSorgu = "", mod = "kayit") {
   sheetAc(`
-    <h3>${mod === "istek" ? "♡ Wishlist'e ekle" : "Yeni ekle"}</h3>
+    <h3>${mod === "istek" ? "♡ Wishlist'e ekle" : mod === "vitrin" ? "⌂ Vitrine ekle (katalogdan)" : "Yeni ekle"}</h3>
     <div class="para-sec" id="tip-sec"><button data-tip="kart" class="${tip === "kart" ? "aktif" : ""}">🃏 Tekli kart</button>${mod === "istek" ? "" : `<button data-tip="slab" class="${tip === "slab" ? "aktif" : ""}">🏆 Slab</button>`}<button data-tip="sealed" class="${tip === "sealed" ? "aktif" : ""}">📦 Kapalı ürün</button></div>
     <div class="chip-sira" id="dil-sec" style="margin-top:10px"><button class="chip aktif" data-dil="hepsi">Tüm diller</button><button class="chip" data-dil="EN">İngilizce</button><button class="chip" data-dil="JP">Japonca</button></div>
     <div class="arama" style="margin-top:12px"><input id="katalog-ara" placeholder="${tip !== "sealed" ? "örn. 151 charizard ex 199" : "örn. prismatic elite trainer box"}" value="${esc(onSorgu)}" autocomplete="off"><button class="mik" id="mik" title="Sesle söyle">🎤</button></div>
@@ -651,6 +662,7 @@ function ekleAc(tip = "kart", onSorgu = "", mod = "kayit") {
       const b = e.target.closest("[data-sec]"); if (!b) return;
       const u = K.urun(b.dataset.sec);
       if (mod === "istek") return istekForm(null, u);
+      if (mod === "vitrin") return vitrinForm(null, { urunId: u.id, tip: u.tip !== "kart" ? "sealed" : aktifTip === "slab" ? "slab" : "kart", ad: u.ad, set: u.set, slab: aktifTip === "slab" && u.tip === "kart" ? { sirket: "PSA", not: "10", sertNo: "" } : null, oneriUSD: aktifTip === "slab" ? null : u.piyasa });
       if (u.tip !== "kart") return sealedForm(null, u, sesVerisi);
       if (aktifTip === "slab") return kartForm(null, u, sesVerisi, null, null, true);
       const elimde = V.veri().kartlar.filter(k => k.urunId === u.id && k.durum !== "satildi" && !slabMi(k));
@@ -694,7 +706,7 @@ function kartForm(id, u, ses, sonra, onVaryant, slabMod = false) {
     <label class="onay"><input type="checkbox" id="f-fiyatsiz" ${k?.maliyetYok ? "checked" : ""}> Alış fiyatını bilmiyorum (uzun vade takip — kâra dahil edilmez)</label>
     <label>Portföy</label><select id="f-pf">${portfoyler().map(x => `<option ${(k ? pfAd(k) : PF !== "hepsi" ? PF : portfoyler()[0]) === x ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>
     <label id="f-elle-lbl">${sl ? "Slabın güncel değeri ($)" : "Değeri elle gir ($, boş = otomatik)"}</label><input id="f-elle" inputmode="decimal" value="${k?.elleDeger ?? ""}" placeholder="${sl ? "örn. 450 — eBay satılanlara bakıp yaz" : "Boş bırakırsan TCGplayer fiyatı kullanılır"}">
-    <div class="btn-sira" id="f-bak" ${sl ? "" : "hidden"}><a class="btn mini" id="f-ebay" target="_blank" rel="noopener">eBay satılanlar ↗</a><a class="btn mini" href="${K.pcLink(u)}" target="_blank" rel="noopener">PriceCharting ↗</a><a class="btn mini" href="${K.collectrLink(u)}" target="_blank" rel="noopener">Collectr ↗</a></div>
+    <div id="f-graded-kutu" ${sl ? "" : "hidden"}>${gradedButon(u.id, null, "f")}</div><div class="btn-sira" id="f-bak" ${sl ? "" : "hidden"}><a class="btn mini" id="f-ebay" target="_blank" rel="noopener">eBay satılanlar ↗</a><a class="btn mini" href="${K.pcLink(u)}" target="_blank" rel="noopener">PriceCharting ↗</a><a class="btn mini" href="${K.collectrLink(u)}" target="_blank" rel="noopener">Collectr ↗</a></div>
     <label>Not</label><input id="f-not" value="${esc(k?.not || "")}">
     <button class="btn ana tam" id="f-kaydet">${k ? "Kaydet" : "Ekle"}</button>`, kok => {
     paraBagla(kok);
@@ -702,7 +714,7 @@ function kartForm(id, u, ses, sonra, onVaryant, slabMod = false) {
     const slabOku = () => ({ sirket: $("#f-sirket", kok).value, not: $("#f-not-g", kok).value, sertNo: $("#f-sert", kok).value.trim() });
     const slabCiz = () => {
       const acik = $("#f-slab", kok).checked;
-      $("#f-slab-alan", kok).hidden = !acik; $("#f-kond-kutu", kok).hidden = acik; $("#f-bak", kok).hidden = !acik;
+      $("#f-slab-alan", kok).hidden = !acik; $("#f-kond-kutu", kok).hidden = acik; $("#f-bak", kok).hidden = !acik; $("#f-graded-kutu", kok).hidden = !acik;
       $("#f-slab-on", kok).hidden = !acik; $("#f-raw-on", kok).hidden = acik;
       $("#f-elle-lbl", kok).textContent = acik ? "Slabın güncel değeri ($)" : "Değeri elle gir ($, boş = otomatik)";
       if (acik) { const gecici = { urunId: u.id, ad: u.ad, set: u.set, slab: slabOku() }; $("#f-slab-on", kok).innerHTML = slabGorsel(gecici, true); $("#f-ebay", kok).href = ebayLink(u, gecici); }
@@ -737,6 +749,7 @@ function kartDetay(id) {
     ${slabMi(k) ? `<div class="satir-bilgi"><span>Slab değeri (senin girdiğin)</span><b>${h.piyasaUSD != null ? `${fUSD(h.piyasaUSD)} ≈ ${fTL(h.piyasaUSD * guncelKur())}` : "Girilmedi"}</b></div>
     ${k.degerGecmis?.length ? `<div class="satir-bilgi"><span>Son güncelleme</span><b>${esc(k.degerGecmis[k.degerGecmis.length - 1].d)}${k.degerGecmis.length > 1 ? ` • önceki ${fUSD(k.degerGecmis[k.degerGecmis.length - 2].v)}` : ""}</b></div>` : ""}
     <div class="satir-bilgi"><span>Raw kart fiyatı (TCGplayer)</span><b>${fUSD(u.piyasa)}</b></div>
+    ${k.durum !== "satildi" ? gradedButon(k.urunId, k.slab, "d") : ""}
     ${k.durum !== "satildi" ? `<div class="deger-guncelle"><input id="d-deger" inputmode="decimal" placeholder="Yeni değer ($)"><button class="btn ana" id="d-deger-kaydet">Değeri güncelle</button></div>` : ""}`
     : `<div class="satir-bilgi"><span>Güncel piyasa (TCGplayer)</span><b>${fUSD(h.piyasaUSD)} ≈ ${fTL(h.piyasaUSD * guncelKur())}</b></div>`}
     ${s ? `<div class="satir-bilgi"><span>Satış</span><b>${s.para === "USD" ? fUSD(s.fiyat) + " ≈ " : ""}${fP(h.satisTL)} • ${esc(s.tarih)}</b></div><div class="satir-bilgi"><span>Nereye</span><b>${esc(s.yer || "—")}</b></div>` : ""}
@@ -744,8 +757,9 @@ function kartDetay(id) {
     ${k.not ? `<div class="satir-bilgi"><span>Not</span><b>${esc(k.not)}</b></div>` : ""}
     <div class="btn-sira">${slabMi(k) ? `<a class="btn" href="${ebayLink(u, k)}" target="_blank" rel="noopener">eBay satılanlar ↗</a>` : ""}<a class="btn" href="${K.pcLink(u)}" target="_blank" rel="noopener">PriceCharting ↗</a><a class="btn" href="${K.collectrLink(u)}" target="_blank" rel="noopener">Collectr ↗</a><a class="btn" href="${K.tcgLink(k.urunId)}" target="_blank" rel="noopener">TCGplayer ↗</a></div>
     <div class="btn-sira">${k.durum === "satildi" ? `<button class="btn" id="d-geri">Satışı geri al</button>` : `<button class="btn ana" id="d-sat">💸 Sattım</button>`}<button class="btn" id="d-duzenle">Düzenle</button></div>
-    <button class="btn tehlike tam" id="d-sil">Sil</button>`, kok => {
+    <button class="btn tam" id="d-vitrin">⌂ Vitrine koy</button><button class="btn tehlike tam" id="d-sil">Sil</button>`, kok => {
     $("#d-duzenle", kok).addEventListener("click", () => kartForm(k.id));
+    $("#d-vitrin", kok).addEventListener("click", () => vitrineKoy("kart", k.id));
     $("#d-deger-kaydet", kok)?.addEventListener("click", () => {
       const v = sayi($("#d-deger", kok).value); if (v == null || isNaN(v)) return bildir("Değeri dolar olarak yaz");
       let g = k.degerGecmis || []; const son = g[g.length - 1]; g = son?.d === bugun() ? [...g.slice(0, -1), { d: bugun(), v }] : [...g, { d: bugun(), v }];
@@ -808,10 +822,11 @@ function sealedDetay(id) {
     ${(s.satislar || []).map(x => `<div class="satir-bilgi"><span>• ${esc(x.tarih)} ${esc(x.yer || "")}</span><b>${x.adet} adet • ${x.para === "USD" ? fUSD(x.fiyat) : fTL(x.fiyat)}</b></div>`).join("")}
     <div class="btn-sira"><button class="btn ana" id="d-ac" ${h.kalan ? "" : "disabled"}>✂ 1 tane açtım</button><button class="btn" id="d-sat" ${h.kalan ? "" : "disabled"}>💸 Sattım</button></div>
     <div class="btn-sira"><button class="btn" id="d-geri" ${h.acilan ? "" : "disabled"}>Açmayı geri al</button><button class="btn" id="d-duzenle">Düzenle</button><a class="btn" href="${K.tcgLink(s.urunId)}" target="_blank" rel="noopener">TCGplayer ↗</a></div>
-    <button class="btn tehlike tam" id="d-sil">Sil</button>`, kok => {
+    <button class="btn tam" id="d-vitrin">⌂ Vitrine koy</button><button class="btn tehlike tam" id="d-sil">Sil</button>`, kok => {
     $("#d-ac", kok).addEventListener("click", () => { V.sealedGuncelle(s.id, { acilan: h.acilan + 1 }); sealedDetay(s.id); ciz(); bildir("Hayırlı olsun, bol şans! 🍀"); });
     $("#d-geri", kok).addEventListener("click", () => { V.sealedGuncelle(s.id, { acilan: Math.max(0, h.acilan - 1) }); sealedDetay(s.id); ciz(); });
     $("#d-duzenle", kok).addEventListener("click", () => sealedForm(s.id));
+    $("#d-vitrin", kok).addEventListener("click", () => vitrineKoy("sealed", s.id));
     $("#d-sil", kok).addEventListener("click", () => { if (confirm("Bu kapalı ürün kaydı silinsin mi?")) { V.sealedSil(s.id); sheetKapat(); ciz(); } });
     $("#d-sat", kok).addEventListener("click", () => satisFormu(`${u.ad} sattım (toplam tutar)`, null, (fiyat, para, tarih, yer, adet) => { if (adet > h.kalan) return alert(`Elinde ${h.kalan} tane var`); V.sealedGuncelle(s.id, { satislar: [...(s.satislar || []), { adet, fiyat, para, kur: guncelKur(), tarih, yer }] }); sealedDetay(s.id); ciz(); bildir("Satış kaydedildi ✓"); }, 1));
   });
@@ -822,9 +837,226 @@ $("#btn-para").addEventListener("click", () => { MOD = MOD === "TRY" ? "USD" : "
 $("#btn-ayar").addEventListener("click", () => { aktifSayfa = "ayarlar"; ciz(); window.scrollTo(0, 0); });
 $("#btn-yenile").addEventListener("click", async () => { localStorage.removeItem("hugolizm-kur"); await kurYukle(V.veri().ayar.kurElle); ciz(); bildir("Kur güncellendi"); });
 
+// ---------- VİTRİN (dükkan modu): basınca uygulamanın geri kalanı kilitlenir, şifreyle açılır
+const VKILIT = "hugolizm-vitrin-kilit";
+let vitrinKilit = localStorage.getItem(VKILIT) === "1";
+const vFiltre = { tip: "hepsi", sira: "yeni" };
+const tl0 = new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 0 });
+const pinHash = async p => { const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("hugolizm-vitrin:" + p)); return [...new Uint8Array(h)].map(x => x.toString(16).padStart(2, "0")).join(""); };
+const vitrinler = () => V.veri().vitrin || [];
+const vTL = x => (x.para === "USD" ? x.fiyat * guncelKur() : Number(x.fiyat) || 0);
+const vFiyat = x => (x.para === "USD" ? fUSD(x.fiyat) : tl0.format(x.fiyat || 0));
+const V_TIP = { kart: "Kart", slab: "Slab", sealed: "Kapalı ürün" };
+const V_DURUM = { satista: "Satışta", rezerve: "Rezerve", satildi: "Satıldı" };
+function vGorsel(x, buyuk = false) {
+  if (x.tip === "slab" && x.slab) return `<div class="v-slab">${slabGorsel({ urunId: x.urunId, slab: x.slab, foto: x.foto, ad: x.ad, set: x.set }, buyuk)}</div>`;
+  if (!x.urunId && !x.foto) return `<div class="v-bos-gorsel">🃏</div>`;
+  return `<img class="${x.tip === "sealed" ? "sealed-img" : ""}" ${RS(x.urunId, buyuk, x.foto)} alt="">`;
+}
+
+// müşterinin gördüğü sayfa
+function vitrinSayfa() {
+  const tum = vitrinler(), tipler = ["kart", "slab", "sealed"].filter(t => tum.some(x => x.tip === t && x.durum !== "satildi"));
+  if (vFiltre.tip !== "hepsi" && !tipler.includes(vFiltre.tip)) vFiltre.tip = "hepsi";
+  const sr = { yeni: (a, b) => (b.olusturma || "").localeCompare(a.olusturma || ""), pahali: (a, b) => vTL(b) - vTL(a), ucuz: (a, b) => vTL(a) - vTL(b) }[vFiltre.sira];
+  const l = tum.filter(x => vFiltre.tip === "hepsi" || x.tip === vFiltre.tip).sort((a, b) => (a.durum === "satildi") - (b.durum === "satildi") || sr(a, b));
+  return `<div class="v-bas"><img src="icons/logo.png" alt=""><div><b>hugolizm.tcg</b><span>Pokémon TCG • kart, slab ve kapalı ürün</span></div></div>
+    ${tipler.length > 1 ? `<div class="chip-sira v-chipler"><button class="chip ${vFiltre.tip === "hepsi" ? "aktif" : ""}" data-vf="hepsi">Hepsi</button>${tipler.map(t => `<button class="chip ${vFiltre.tip === t ? "aktif" : ""}" data-vf="${t}">${{ kart: "🃏 Kartlar", slab: "🏆 Slablar", sealed: "📦 Kapalı ürünler" }[t]}</button>`).join("")}</div>` : ""}
+    ${l.length ? `<label class="sira-kutu v-sira"><span>↕ Sırala</span><select data-v-sira><option value="yeni" ${vFiltre.sira === "yeni" ? "selected" : ""}>Yeni eklenenler</option><option value="pahali" ${vFiltre.sira === "pahali" ? "selected" : ""}>Fiyat: yüksekten düşüğe</option><option value="ucuz" ${vFiltre.sira === "ucuz" ? "selected" : ""}>Fiyat: düşükten yükseğe</option></select></label>` : ""}
+    <div class="v-grid">${l.map(x => `<button class="v-urun ${x.tip} ${x.durum}" data-v-ac="${x.id}"><div class="v-gorsel">${vGorsel(x)}${x.durum !== "satista" ? `<span class="v-serit">${V_DURUM[x.durum]}</span>` : ""}</div>
+      <div class="v-bilgi"><b>${esc(kartAdKisa(x.ad || ""))}</b><span>${esc(x.set || "")}</span>${x.not ? `<em>${esc(x.not)}</em>` : ""}<div class="v-fiyat">${x.durum === "satildi" ? "Satıldı" : vFiyat(x)}</div></div></button>`).join("")
+      || `<div class="v-bos">Vitrin şu an boş.<br>Yakında yeni ürünler!</div>`}</div>
+    <p class="v-alt">Fiyat ve bilgi için sorabilirsin • Instagram & TikTok <b>@hugolizm.tcg</b></p>
+    <button class="v-kilit" data-v-kilit aria-label="Kilidi aç">🔒</button>`;
+}
+function vitrinUrunAc(id) {
+  const x = vitrinler().find(y => y.id === id); if (!x) return;
+  sheetAc(`<div class="v-detay"><div class="v-detay-gorsel">${vGorsel(x, true)}</div>
+    <b class="v-detay-ad">${esc(x.ad || "")}</b><span class="v-detay-set">${esc(x.set || "")}${x.tip === "slab" && x.slab ? ` • ${esc(slabAd(x))}` : ""}</span>
+    ${x.not ? `<p class="v-detay-not">${esc(x.not)}</p>` : ""}
+    <div class="v-detay-fiyat ${x.durum}">${x.durum === "satildi" ? "Satıldı" : vFiyat(x)}${x.durum === "rezerve" ? `<small>Rezerve</small>` : ""}</div></div>`);
+}
+
+// sahibin düzenlediği sayfa
+function vitrinYonetSayfa() {
+  const l = vitrinler(), sat = l.filter(x => x.durum !== "satildi");
+  return `<h2>⌂ Vitrinim</h2>
+    <div class="istat-grid"><div class="istat"><div class="baslik">Satışta</div><div class="deger">${sat.length}</div></div><div class="istat"><div class="baslik">Vitrin toplamı</div><div class="deger">${tl0.format(sat.reduce((t, x) => t + vTL(x), 0))}</div></div></div>
+    <button class="btn ana tam v-ac-btn" data-v-kilitle>🔒 Vitrini aç (müşteri görünümü)</button>
+    <div class="btn-sira"><button class="btn" data-v-koleksiyon>＋ Koleksiyonumdan</button><button class="btn" data-v-katalog>＋ Katalogdan</button></div>
+    <p class="ipucu">Vitrini açınca uygulamanın geri kalanı kilitlenir; müşteri sadece buradaki ürünleri ve senin yazdığın fiyatları görür. Geri dönmek için sağ alttaki 🔒 ve şifren.</p>
+    ${l.length ? l.map(x => `<button class="liste-satir v-satir ${x.durum}" data-v-duzenle="${x.id}"><div class="v-mini">${vGorsel(x)}</div><div class="orta"><b>${esc(x.ad || "")}</b><span>${V_TIP[x.tip]}${x.tip === "slab" && x.slab ? " • " + esc(slabAd(x)) : ""} • ${V_DURUM[x.durum]}${x.not ? " • " + esc(x.not) : ""}</span></div><div class="sag"><b>${vFiyat(x)}</b></div></button>`).join("")
+      : `<div class="bos">Vitrin boş. Koleksiyonundan ya da katalogdan ürün ekle, fiyatını sen belirle.</div>`}`;
+}
+function vitrinAc() {
+  if (!vitrinler().length) { aktifSayfa = "vitrinYonet"; ciz(); window.scrollTo(0, 0); return bildir("Önce vitrine ürün ekle"); }
+  if (!V.veri().ayar.vitrinPin) return pinBelirle(kilitle);
+  kilitle();
+}
+function kilitle() { vitrinKilit = true; localStorage.setItem(VKILIT, "1"); sheetKapat(); ciz(); window.scrollTo(0, 0); }
+function kilidiAc() { vitrinKilit = false; localStorage.removeItem(VKILIT); aktifSayfa = "vitrinYonet"; sheetKapat(); ciz(); window.scrollTo(0, 0); bildir("Kilit açıldı"); }
+function pinBelirle(sonra) {
+  const var_ = !!V.veri().ayar.vitrinPin;
+  sheetAc(`<h3>🔑 Vitrin şifresi ${var_ ? "değiştir" : "belirle"}</h3>
+    <p class="ipucu" style="margin-top:0">Vitrin açıkken uygulamaya geri dönmek için bu şifre sorulacak. En az 4 rakam. Unutursan bulut hesabının şifresiyle de açabilirsin.</p>
+    ${var_ ? `<label>Şu anki şifre</label><input id="p-eski" type="password" inputmode="numeric" autocomplete="off">` : ""}
+    <label>Yeni şifre</label><input id="p-1" type="password" inputmode="numeric" autocomplete="new-password">
+    <label>Yeni şifre (tekrar)</label><input id="p-2" type="password" inputmode="numeric" autocomplete="new-password">
+    <button class="btn ana tam" id="p-kaydet">Kaydet${sonra ? " ve vitrini aç" : ""}</button>`, kok => {
+    setTimeout(() => $(var_ ? "#p-eski" : "#p-1", kok)?.focus(), 200);
+    $("#p-kaydet", kok).addEventListener("click", async () => {
+      if (var_ && await pinHash($("#p-eski", kok).value) !== V.veri().ayar.vitrinPin) return bildir("Şu anki şifre yanlış");
+      const a = $("#p-1", kok).value.trim(), b2 = $("#p-2", kok).value.trim();
+      if (!/^\d{4,8}$/.test(a)) return bildir("4-8 rakamlı bir şifre yaz");
+      if (a !== b2) return bildir("Şifreler aynı değil");
+      V.ayarGuncelle({ vitrinPin: await pinHash(a) }); sheetKapat(); bildir("Vitrin şifresi kaydedildi ✓");
+      if (sonra) sonra(); else ciz();
+    });
+  });
+}
+let pinHata = 0, pinBekle = 0;
+function kilitEkrani() {
+  sheetAc(`<h3>🔒 Vitrin kilidi</h3><label>Şifre</label><input id="k-pin" type="password" inputmode="numeric" autocomplete="off" class="pin-giris">
+    <button class="btn ana tam" id="k-ac">Kilidi aç</button><button class="btn tam" id="k-unuttum" style="margin-top:8px">Şifremi unuttum</button>`, kok => {
+    setTimeout(() => $("#k-pin", kok)?.focus(), 200);
+    const dene = async () => {
+      if (Date.now() < pinBekle) return bildir(`Çok fazla deneme, ${Math.ceil((pinBekle - Date.now()) / 1000)} sn bekle`);
+      if (await pinHash($("#k-pin", kok).value.trim()) === V.veri().ayar.vitrinPin) { pinHata = 0; return kilidiAc(); }
+      if (++pinHata >= 5) { pinBekle = Date.now() + 30000; pinHata = 0; }
+      $("#k-pin", kok).value = ""; bildir("Şifre yanlış");
+    };
+    $("#k-ac", kok).addEventListener("click", dene);
+    $("#k-pin", kok).addEventListener("keydown", e => { if (e.key === "Enter") dene(); });
+    $("#k-unuttum", kok).addEventListener("click", () => {
+      const bd = B.bulutDurum();
+      if (!bd.bagli) return bildir("Bulut hesabı bağlı değil; şifre sadece vitrin şifresiyle açılır");
+      sheetAc(`<h3>Bulut hesabınla aç</h3><p class="ipucu" style="margin-top:0">${esc(bd.kullanici?.email || "")} hesabının şifresini yaz.</p><label>Hesap şifresi</label><input id="k-hesap" type="password" autocomplete="current-password"><button class="btn ana tam" id="k-hesap-ac">Kilidi aç</button>`, k2 => {
+        $("#k-hesap-ac", k2).addEventListener("click", async () => {
+          try { await B.girisYap(bd.kullanici.email, $("#k-hesap", k2).value); kilidiAc(); pinBelirle(); } catch { bildir("Hesap şifresi yanlış"); }
+        });
+      });
+    });
+  });
+}
+// vitrine ekle / düzenle formu
+function vitrineKoy(tip, id) {
+  const var_ = vitrinler().find(x => x.kayitId === id && x.durum !== "satildi");
+  if (var_) return vitrinForm(var_.id);
+  if (tip === "kart") {
+    const k = V.veri().kartlar.find(x => x.id === id), u = K.urun(k.urunId), sl = slabMi(k);
+    return vitrinForm(null, { kayitId: k.id, urunId: k.urunId, tip: sl ? "slab" : "kart", ad: u?.ad || k.ad, set: u?.set || k.set, foto: k.foto || null, slab: sl ? { ...k.slab } : null,
+      oneriUSD: sl ? (k.elleDeger != null && k.elleDeger !== "" ? Number(k.elleDeger) : null) : (k.varyant != null ? K.varyantFiyat(u, k.varyant) : u?.piyasa) });
+  }
+  const s = V.veri().sealed.find(x => x.id === id), u = K.urun(s.urunId);
+  vitrinForm(null, { kayitId: s.id, urunId: s.urunId, tip: "sealed", ad: u?.ad || s.ad, set: u?.set || s.set, foto: s.foto || null, oneriUSD: s.elleDeger != null && s.elleDeger !== "" ? Number(s.elleDeger) : u?.piyasa });
+}
+function vitrinForm(id, yeni) {
+  const x = id ? vitrinler().find(y => y.id === id) : { para: "TRY", durum: "satista", not: "", fiyat: "", ...yeni };
+  const oneri = x.oneriUSD ?? (x.tip !== "slab" ? K.urun(x.urunId)?.piyasa : null);
+  const oneriTL = oneri ? Math.round(oneri * guncelKur() / 50) * 50 : null;
+  const slabSec = x.tip === "slab" && !x.kayitId;
+  sheetAc(`<h3>${id ? "Vitrin ürününü düzenle" : "⌂ Vitrine koy"}</h3>
+    <div class="detay-ust"><div class="v-mini buyuk">${vGorsel(x)}</div><div class="bilgi"><b>${esc(x.ad || "")}</b><span>${esc(x.set || "")}</span><span>${V_TIP[x.tip]}${x.tip === "slab" && x.slab && !slabSec ? " • " + esc(slabAd(x)) : ""}</span></div></div>
+    ${slabSec ? `<div class="iki"><div><label>Grading şirketi</label><select id="v-sirket">${SIRKETLER.map(([v, ad]) => `<option value="${v}" ${x.slab?.sirket === v ? "selected" : ""}>${ad}</option>`).join("")}</select></div><div><label>Not</label><select id="v-not-g">${NOTLAR.map(n => `<option ${String(x.slab?.not) === n ? "selected" : ""}>${n}</option>`).join("")}</select></div></div>` : ""}
+    <label>Satış fiyatın</label><div class="iki"><input id="v-fiyat" inputmode="decimal" value="${x.fiyat ?? ""}" placeholder="0">${paraSecHtml("vitrin", x.para === "USD" ? "USD" : "TRY")}</div>
+    ${oneriTL ? `<button type="button" class="chip" id="v-oneri" style="margin-top:8px">Piyasa ≈ ${tl0.format(oneriTL)} (${fUSD(oneri)}) • kullan</button>` : ""}
+    ${x.tip === "slab" && x.urunId ? gradedButon(x.urunId, x.slab, "v") : ""}
+    <label>Not (müşteri görür)</label><input id="v-not" value="${esc(x.not || "")}" placeholder="örn. NM, pazarlık payı var, kutusu açılmamış">
+    <label>Durum</label><div class="para-sec" id="v-durum">${Object.entries(V_DURUM).map(([k, a]) => `<button type="button" data-d="${k}" class="${x.durum === k ? "aktif" : ""}">${a}</button>`).join("")}</div>
+    <button class="btn ana tam" id="v-kaydet">${id ? "Kaydet" : "Vitrine koy"}</button>
+    ${id ? `<button class="btn tehlike tam" id="v-sil">Vitrinden kaldır</button>` : ""}`, kok => {
+    paraBagla(kok);
+    let durum = x.durum;
+    kok.querySelectorAll("#v-durum [data-d]").forEach(b => b.addEventListener("click", () => { durum = b.dataset.d; kok.querySelectorAll("#v-durum [data-d]").forEach(y => y.classList.toggle("aktif", y === b)); }));
+    $("#v-oneri", kok)?.addEventListener("click", () => { $("#v-fiyat", kok).value = oneriTL; kok.querySelector('.para-sec[data-para="vitrin"] [data-p="TRY"]')?.click(); });
+    $("#v-kaydet", kok).addEventListener("click", () => {
+      const f = sayi($("#v-fiyat", kok).value); if (f == null || isNaN(f) || f <= 0) return bildir("Satış fiyatını yaz");
+      const d = { fiyat: f, para: paraOku(kok, "vitrin"), not: $("#v-not", kok).value.trim(), durum };
+      if (slabSec) d.slab = { sirket: $("#v-sirket", kok).value, not: $("#v-not-g", kok).value, sertNo: "" };
+      if (id) V.vitrinGuncelle(id, d); else { const { oneriUSD, ...temiz } = x; V.vitrinEkle({ ...temiz, ...d }); }
+      sheetKapat(); if (aktifSayfa !== "vitrinYonet") aktifSayfa = "vitrinYonet"; ciz(); bildir(id ? "Güncellendi" : "Vitrine kondu ✓");
+    });
+    $("#v-sil", kok)?.addEventListener("click", () => { if (confirm("Bu ürün vitrinden kaldırılsın mı? (Koleksiyonundaki kayıt silinmez.)")) { V.vitrinSil(id); sheetKapat(); ciz(); } });
+  });
+}
+function koleksiyondanSec() {
+  const vit = new Set(vitrinler().filter(x => x.durum !== "satildi").map(x => x.kayitId));
+  const l = [...kartlarF().filter(k => k.durum !== "satildi").map(k => ({ tip: "kart", k, s: slabMi(k) })), ...slablarF().filter(k => k.durum !== "satildi").map(k => ({ tip: "kart", k, s: true })),
+    ...sealedF().filter(s => sealedHesap(s).kalan > 0).map(s => ({ tip: "sealed", k: s }))].filter((o, i, a) => a.findIndex(y => y.k.id === o.k.id) === i);
+  const satir = o => { const u = K.urun(o.k.urunId); return `<button class="liste-satir" data-ks="${o.tip}:${o.k.id}" data-ara="${esc(((u?.ad || o.k.ad || "") + " " + (u?.set || "")).toLocaleLowerCase("tr"))}"><img ${RS(o.k.urunId, false, o.k.foto)} alt=""><div class="orta"><b>${esc(u?.ad || o.k.ad || "")}</b><span>${o.s ? "🏆 " + esc(slabAd(o.k)) + " • " : o.tip === "sealed" ? "📦 " : ""}${esc(u?.setKisa || u?.set || "")}</span></div><div class="sag">${vit.has(o.k.id) ? "<b>Vitrinde</b>" : ""}</div></button>`; };
+  sheetAc(`<h3>Koleksiyonumdan vitrine</h3><input id="ks-ara" placeholder="Ara: charizard, 151, ETB…" autocomplete="off"><div id="ks-liste" style="margin-top:10px">${l.map(satir).join("") || `<div class="bos">Koleksiyonunda ürün yok.</div>`}</div>`, kok => {
+    $("#ks-ara", kok).addEventListener("input", e => { const q = e.target.value.toLocaleLowerCase("tr").trim(); kok.querySelectorAll("[data-ks]").forEach(b => { b.hidden = q && !q.split(/\s+/).every(w => b.dataset.ara.includes(w)); }); });
+    $("#ks-liste", kok).addEventListener("click", e => { const b = e.target.closest("[data-ks]"); if (!b) return; const [t, i] = b.dataset.ks.split(":"); vitrineKoy(t, i); });
+  });
+}
+// vitrin sayfalarındaki tıklamalar; işlendiyse true
+function vitrinTikla(e) {
+  const t = e.target.closest("[data-vf],[data-v-ac],[data-v-kilit],[data-v-kilitle],[data-v-koleksiyon],[data-v-katalog],[data-v-duzenle],[data-v-yonet],[data-v-pin]");
+  if (!t) return false;
+  const d = t.dataset;
+  if (d.vf) { vFiltre.tip = d.vf; ciz(); }
+  else if (d.vAc) vitrinUrunAc(d.vAc);
+  else if ("vKilit" in d) kilitEkrani();
+  else if (vitrinKilit) return true; // kilitliyken başka hiçbir şey çalışmaz
+  else if ("vKilitle" in d) vitrinAc();
+  else if ("vKoleksiyon" in d) koleksiyondanSec();
+  else if ("vKatalog" in d) ekleAc("kart", "", "vitrin");
+  else if (d.vDuzenle) vitrinForm(d.vDuzenle);
+  else if ("vYonet" in d) { aktifSayfa = "vitrinYonet"; ciz(); window.scrollTo(0, 0); }
+  else if ("vPin" in d) pinBelirle();
+  return true;
+}
+document.addEventListener("change", e => { if (e.target.matches("[data-v-sira]")) { vFiltre.sira = e.target.value; ciz(); } });
+// kilitliyken dışarıdan gelen çağrılara karşı: fab ve üst butonlar
+["#fab", "#btn-ayar", "#btn-para", "#btn-yenile"].forEach(s => $(s)?.addEventListener("click", e => { if (vitrinKilit) { e.stopImmediatePropagation(); } }, true));
+
+// ---------- SLAB FİYATLARI (otomatik, eBay satışları)
+function gradedButon(urunId, slab, onek) {
+  return `<button type="button" class="btn tam graded-btn" data-graded="${urunId}" data-dil="${dilOf(urunId)}" data-onek="${onek}" ${slab ? `data-sirket="${esc(slab.sirket)}" data-not="${esc(slab.not)}"` : ""}>💲 Graded fiyatları bul (PSA, CGC, BGS, ACE…)</button><div class="graded-sonuc" id="${onek}-graded-sonuc"></div>`;
+}
+const notEsit = (a, b) => parseFloat(a) === parseFloat(b) && /Black|Pristine/.test(a) === /Black|Pristine/.test(b);
+async function gradedGoster(btn, zorla = false) {
+  const kok = btn.closest("#sheet") || document, onek = btn.dataset.onek, kutu = $(`#${onek}-graded-sonuc`, kok);
+  const secSirket = kok.querySelector("#f-sirket")?.value || kok.querySelector("#v-sirket")?.value || btn.dataset.sirket, secNot = kok.querySelector("#f-not-g")?.value || kok.querySelector("#v-not-g")?.value || btn.dataset.not;
+  kutu.innerHTML = `<div class="yukleniyor">eBay satışları aranıyor…</div>`; btn.disabled = true;
+  try {
+    const r = await gradedFiyat(btn.dataset.graded, btn.dataset.dil, zorla);
+    if (!r.liste.length) { kutu.innerHTML = `<p class="ipucu">Bu kart için graded satış bulunamadı. eBay satılanlara elle bakabilirsin.</p>`; return; }
+    const ad = { PSA: "PSA", CGC: "CGC", BGS: "BGS", SGC: "SGC", ACE: "ACE", TAG: "TAG" };
+    kutu.innerHTML = `<div class="graded-tablo">${r.liste.map(g => { const es = secSirket && ad[g.sirket] === (secSirket === "Diğer" ? "" : secSirket) && notEsit(g.not, secNot);
+      return `<button type="button" class="graded-sat ${es ? "secili" : ""}" data-gf="${g.fiyat}" data-gs="${g.sirket}" data-gn="${g.not}"><span class="gs-ad">${esc(g.sirket)} ${esc(g.not)}</span><span class="gs-adet">${g.adet ? g.adet + " satış" : ""}${g.son ? " • " + new Date(g.son).toLocaleDateString("tr-TR", { day: "numeric", month: "short" }) : ""}</span><b>${fUSD(g.fiyat)}</b><span class="gs-tl">≈ ${tl0.format(g.fiyat * guncelKur())}</span></button>`; }).join("")}</div>
+      <p class="ipucu">Satıra dokun → fiyat ${onek === "v" ? "satış fiyatına (₺)" : "değer alanına ($)"} yazılır. Kaynak: eBay satışları (PokemonPriceTracker)${r.onbellek ? " • bugün çekildi" : ""}. <a href="#" data-graded-yenile>Yenile</a></p>`;
+    kutu.querySelector("[data-graded-yenile]")?.addEventListener("click", ev => { ev.preventDefault(); gradedGoster(btn, true); });
+    kutu.querySelector(".graded-sat.secili")?.scrollIntoView({ block: "nearest" });
+  } catch (er) { kutu.innerHTML = `<p class="ipucu" style="color:#ff8a80">${esc(er.message)}</p>`; }
+  finally { btn.disabled = false; }
+}
+document.getElementById("sheet").addEventListener("click", e => {
+  const b = e.target.closest("[data-graded]"); if (b) return gradedGoster(b);
+  const g = e.target.closest("[data-gf]"); if (!g) return;
+  const kok = g.closest("#sheet"), f = Number(g.dataset.gf);
+  kok.querySelectorAll(".graded-sat").forEach(x => x.classList.toggle("secili", x === g));
+  if (kok.querySelector("#v-fiyat")) { kok.querySelector("#v-fiyat").value = Math.round(f * guncelKur() / 50) * 50; kok.querySelector('.para-sec[data-para="vitrin"] [data-p="TRY"]')?.click(); }
+  const hedef = kok.querySelector("#f-elle") || kok.querySelector("#d-deger"); if (hedef) hedef.value = String(Math.round(f * 100) / 100);
+  const sir = { PSA: "PSA", CGC: "CGC", BGS: "BGS", SGC: "SGC", ACE: "ACE", TAG: "TAG" }[g.dataset.gs];
+  for (const [s1, s2] of [["#f-sirket", "#f-not-g"], ["#v-sirket", "#v-not-g"]]) {
+    const sel = kok.querySelector(s1), nt = kok.querySelector(s2);
+    if (sel && sir) sel.value = sir; if (nt) { const o = [...nt.options].find(o => notEsit(o.value, g.dataset.gn)); if (o) nt.value = o.value; }
+  }
+  bildir(`${g.dataset.gs} ${g.dataset.gn}: ${fUSD(f)} yazıldı`);
+});
+// Ayarlar: servis testi
+document.addEventListener("click", async e => {
+  if (e.target.id !== "graded-test") return;
+  const o = $("#graded-test-sonuc"); o.textContent = "Test ediliyor… (Charizard ex 151 #199)";
+  try { const r = await gradedFiyat("517045", "EN", true); o.textContent = r.liste.length ? `✓ Çalışıyor: ${r.liste.length} not bulundu (ör. ${r.liste[0].sirket} ${r.liste[0].not} ${fUSD(r.liste[0].fiyat)})` : "Servis yanıt verdi ama graded satış gelmedi."; }
+  catch (er) { o.textContent = "✗ " + er.message; }
+});
+
 // ---------- başlat
 (async function () {
   V.yukle(); V.degisince(() => B.bulutaYaz(V.veri()));
+  document.body.classList.toggle("vitrin-modu", vitrinKilit);
   B.durumDegisince(() => { if (aktifSayfa === "ayarlar") ciz(); });
   try { if (await B.bulutBaslat()) await senkronBasla(); } catch (er) { console.warn("bulut", er); }
   $("#sayfa").innerHTML = `<div class="yukleniyor">Kart kataloğu yükleniyor…</div>`;

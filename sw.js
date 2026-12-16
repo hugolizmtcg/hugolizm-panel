@@ -1,7 +1,7 @@
 // Çevrimdışı destek. Uygulama dosyaları ve veriler ÖNCE AĞDAN alınır (her zaman güncel sürüm);
 // internet yoksa önbellekteki kopya kullanılır. Kart resimleri önbellekten (değişmezler).
-const SURUM = "hugolizm-v19";
-const KABUK = ["./", "index.html", "css/app.css", "js/app.js", "js/veri.js", "js/katalog.js", "js/kur.js", "js/ses.js", "js/bulut.js", "js/tara.js", "js/gecmis.js", "manifest.webmanifest", "icons/logo.png", "icons/icon-192.png"];
+const SURUM = "hugolizm-v20";
+const KABUK = ["./", "index.html", "css/app.css", "js/app.js", "js/veri.js", "js/katalog.js", "js/kur.js", "js/ses.js", "js/bulut.js", "js/tara.js", "js/gecmis.js", "js/graded.js", "manifest.webmanifest", "icons/logo.png", "icons/icon-192.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(SURUM).then(c => c.addAll(KABUK.map(u => new Request(u, { cache: "reload" })))));
   self.skipWaiting();
