@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0a">
+<meta name="robots" content="noindex">
+<meta property="og:title" content="hugolizm.tcg • Vitrin">
+<meta property="og:description" content="Satıştaki Pokémon kartları, slablar ve kapalı ürünler">
+<meta property="og:image" content="icons/icon-512.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/app.css">
+<title>hugolizm.tcg • Vitrin</title>
+<style>body { padding-bottom: 30px; } main { padding-top: calc(env(safe-area-inset-top) + 10px); }</style>
+</head>
+<body class="vitrin-modu">
+<main id="sayfa"><div class="yukleniyor">Vitrin yükleniyor…</div></main>
+<div id="perde" class="perde gizli"><div class="sayfa-alt" id="sheet"></div></div>
+<script>
+// Herkese açık vitrin: sadece vitrin_yayin tablosundaki anlık görüntüyü okur (uygulamanın geri kalanına erişimi yok)
+const YER = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 280"><rect width="200" height="280" rx="14" fill="#1e1e1e"/><text x="100" y="150" font-size="60" text-anchor="middle">🃏</text></svg>');
+window.resimHata = img => { const y = img.dataset.y; if (y) { img.removeAttribute("data-y"); img.src = y; } else { img.onerror = null; img.src = YER; } };
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const tl0 = new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 0 });
+const usdKisa = n => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: n >= 100 ? 0 : 2 }).format(n);
+const kisa = ad => String(ad || "").replace(/ - \d.*$/, "").replace(/\s*\(.*?\)/g, "");
+const DURUM = { satista: "Satışta", rezerve: "Rezerve", satildi: "Satıldı" };
+let veri = null, tip = "hepsi", sira = "yeni";
+const tlOf = x => x.para === "USD" ? x.fiyat * veri.kur : x.fiyat;
+function fiyat(x) {
+  const usd = x.para === "USD" ? x.fiyat : x.fiyat / veri.kur;
+  return `<span class="v-usd">${x.para === "USD" ? "" : "≈ "}${usdKisa(usd)}</span><span class="v-tl">${x.para === "USD" ? "≈ " : ""}${tl0.format(tlOf(x))}</span>`;
+}
+function ciz() {
+  const tum = veri.urunler || [], tipler = ["kart", "slab", "sealed"].filter(t => tum.some(x => x.tip === t && x.durum !== "satildi"));
+  if (tip !== "hepsi" && !tipler.includes(tip)) tip = "hepsi";
+  const sr = { yeni: (a, b) => (b.olusturma || "").localeCompare(a.olusturma || ""), pahali: (a, b) => tlOf(b) - tlOf(a), ucuz: (a, b) => tlOf(a) - tlOf(b) }[sira];
+  const l = tum.filter(x => tip === "hepsi" || x.tip === tip).sort((a, b) => (a.durum === "satildi") - (b.durum === "satildi") || sr(a, b));
+  $("#sayfa").innerHTML = `<div class="v-bas"><img src="icons/logo.png" alt=""><div><b>hugolizm.tcg</b><span>Pokémon TCG • kart, slab ve kapalı ürün</span></div></div>
+    ${tipler.length > 1 ? `<div class="chip-sira v-chipler"><button class="chip ${tip === "hepsi" ? "aktif" : ""}" data-vf="hepsi">Hepsi</button>${tipler.map(t => `<button class="chip ${tip === t ? "aktif" : ""}" data-vf="${t}">${{ kart: "🃏 Kartlar", slab: "🏆 Slablar", sealed: "📦 Kapalı ürünler" }[t]}</button>`).join("")}</div>` : ""}
+    ${l.length ? `<label class="sira-kutu v-sira"><span>↕ Sırala</span><select id="sira"><option value="yeni" ${sira === "yeni" ? "selected" : ""}>Yeni eklenenler</option><option value="pahali" ${sira === "pahali" ? "selected" : ""}>Fiyat: yüksekten düşüğe</option><option value="ucuz" ${sira === "ucuz" ? "selected" : ""}>Fiyat: düşükten yükseğe</option></select></label>` : ""}
+    <div class="v-grid">${l.map(x => `<button class="v-urun ${esc(x.tip)} ${esc(x.durum)}" data-ac="${esc(x.id)}"><div class="v-gorsel">${x.gorsel}${x.durum !== "satista" ? `<span class="v-serit">${DURUM[x.durum] || ""}</span>` : ""}</div>
+      <div class="v-bilgi"><b>${esc(kisa(x.ad))}</b><span>${esc(x.set)}</span>${x.not ? `<em>${esc(x.not)}</em>` : ""}<div class="v-fiyat">${x.durum === "satildi" ? "Satıldı" : fiyat(x)}</div></div></button>`).join("")
+      || `<div class="v-bos">${veri.kapali ? "Bu vitrin şu an kapalı." : "Vitrin şu an boş.<br>Yakında yeni ürünler!"}</div>`}</div>
+    <p class="v-alt">Fiyat ve bilgi için yaz • Instagram & TikTok <b>@hugolizm.tcg</b><br><span style="font-size:11px">Son güncelleme: ${new Date(veri.zaman).toLocaleString("tr-TR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })} • TL karşılığı o günün kuruyla</span></p>`;
+}
+function ac(id) {
+  const x = veri.urunler.find(y => y.id === id); if (!x) return;
+  $("#sheet").innerHTML = `<div class="tutamak"></div><div class="v-detay"><div class="v-detay-gorsel">${x.gorselBuyuk || x.gorsel}</div><b class="v-detay-ad">${esc(x.ad)}</b><span class="v-detay-set">${esc(x.set)}${x.slabAd ? " • " + esc(x.slabAd) : ""}</span>
+    ${x.not ? `<p class="v-detay-not">${esc(x.not)}</p>` : ""}<div class="v-detay-fiyat ${esc(x.durum)}">${x.durum === "satildi" ? "Satıldı" : fiyat(x)}${x.durum === "rezerve" ? "<small>Rezerve</small>" : ""}</div></div>`;
+  $("#perde").classList.remove("gizli");
+}
+document.addEventListener("click", e => {
+  if (e.target.id === "perde") return $("#perde").classList.add("gizli");
+  const f = e.target.closest("[data-vf]"); if (f) { tip = f.dataset.vf; return ciz(); }
+  const a = e.target.closest("[data-ac]"); if (a) ac(a.dataset.ac);
+});
+document.addEventListener("change", e => { if (e.target.id === "sira") { sira = e.target.value; ciz(); } });
+(async () => {
+  const q = new URLSearchParams(location.hash.slice(1));
+  const url = q.get("s") || (q.get("p") ? `https://${q.get("p")}.supabase.co` : null), k = q.get("k"), u = q.get("u");
+  try {
+    if (!url || !k || !/^[0-9a-f-]{36}$/i.test(u || "")) throw new Error("Link eksik ya da hatalı");
+    const r = await fetch(`${new URL(url).origin}/rest/v1/vitrin_yayin?user_id=eq.${u}&select=veri`, { headers: { apikey: k, Authorization: `Bearer ${k}` } });
+    if (!r.ok) throw new Error("Vitrin okunamadı");
+    const j = await r.json();
+    if (!j.length) throw new Error("Vitrin bulunamadı");
+    veri = j[0].veri; ciz();
+  } catch (e) {
+    $("#sayfa").innerHTML = `<div class="v-bas"><img src="icons/logo.png" alt=""><div><b>hugolizm.tcg</b><span>Vitrin</span></div></div><div class="v-bos">${esc(e.message)}</div>`;
+  }
+})();
+</script>
+</body>
+</html>

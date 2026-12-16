@@ -59,3 +59,11 @@ export async function fonksiyon(ad, body) {
   if (error) { let m = error.message; try { const t = await error.context?.text?.(); if (t) m = (JSON.parse(t).error || t); } catch { } if (error.context?.status === 404) m = "404 not found"; throw new Error(m); }
   return typeof data === "string" ? JSON.parse(data) : data;
 }
+
+// Vitrin linki: sadece vitrin ürünlerinin anlık görüntüsü, herkese açık okunur (tablo: vitrin_yayin)
+export const kullaniciId = () => kullanici?.id || null;
+export async function vitrinYaz(veri) {
+  if (!sb || !kullanici) throw new Error("Bulut girişi yok");
+  const { error } = await sb.from("vitrin_yayin").upsert({ user_id: kullanici.id, veri, guncelleme: new Date().toISOString() });
+  if (error) throw new Error(/does not exist|schema cache|relation/i.test(error.message) ? "TABLO_YOK" : error.message);
+}

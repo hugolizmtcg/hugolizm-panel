@@ -616,7 +616,7 @@ async function guncellemeyiZorla() {
   try { const r = await navigator.serviceWorker?.getRegistrations(); for (const x of r || []) await x.unregister(); for (const k of await caches.keys()) if (k !== "hugolizm-resim") await caches.delete(k); } catch {}
   location.reload();
 }
-const SURUM = "v24 • 16 Aralık 2026";
+const SURUM = "v25 • 16 Aralık 2026";
 
 // ---------- ekleme akışı
 $("#fab").addEventListener("click", () => ekleAc());
@@ -890,6 +890,7 @@ function vitrinYonetSayfa() {
     <div class="v-ozet"><div><span>Satışta</span><b>${sat.length - rez}</b></div><div><span>Rezerve</span><b>${rez}</b></div><div><span>Satıldı</span><b>${satildi}</b></div><div class="genis"><span>Vitrin toplamı</span><b class="yesil">${vToplam(sat)}</b></div></div>
     <button class="btn ana tam v-ac-btn" data-v-kilitle>🔒 Vitrini aç • müşteri görünümü</button>
     <div class="btn-sira"><button class="btn" data-v-koleksiyon>＋ Koleksiyonumdan</button><button class="btn" data-v-katalog>＋ Katalogdan</button></div>
+    <button class="btn tam" data-v-paylas style="margin-top:8px">🔗 Vitrin linkini paylaş${V.veri().ayar.vitrinYayin ? " • yayında" : ""}</button>
     ${l.length ? `<p class="ipucu" style="margin:14px 2px 10px">Ürüne dokun → fiyatı, notu ya da durumu değiştir.</p>
     <div class="v-grid">${l.map(x => `<button class="v-urun v-yonet ${x.tip} ${x.durum}" data-v-duzenle="${x.id}"><div class="v-gorsel">${vGorsel(x)}<span class="v-durum-rozet ${x.durum}">${V_DURUM[x.durum]}</span><span class="v-kalem">✎</span></div>
       <div class="v-bilgi"><b>${esc(kartAdKisa(x.ad || ""))}</b><span>${V_TIP[x.tip]}${x.tip === "slab" && x.slab ? " • " + esc(slabAd(x)) : ""}</span>${x.not ? `<em>${esc(x.not)}</em>` : ""}<div class="v-fiyat">${vFiyat(x)}</div></div></button>`).join("")}</div>`
@@ -1012,7 +1013,7 @@ function koleksiyondanSec() {
 }
 // vitrin sayfalarındaki tıklamalar; işlendiyse true
 function vitrinTikla(e) {
-  const t = e.target.closest("[data-vf],[data-v-ac],[data-v-kilit],[data-v-kilitle],[data-v-koleksiyon],[data-v-katalog],[data-v-duzenle],[data-v-yonet],[data-v-pin]");
+  const t = e.target.closest("[data-vf],[data-v-ac],[data-v-kilit],[data-v-kilitle],[data-v-koleksiyon],[data-v-katalog],[data-v-duzenle],[data-v-yonet],[data-v-pin],[data-v-paylas]");
   if (!t) return false;
   const d = t.dataset;
   if (d.vf) { vFiltre.tip = d.vf; ciz(); }
@@ -1025,11 +1026,60 @@ function vitrinTikla(e) {
   else if (d.vDuzenle) vitrinForm(d.vDuzenle);
   else if ("vYonet" in d) { aktifSayfa = "vitrinYonet"; ciz(); window.scrollTo(0, 0); }
   else if ("vPin" in d) pinBelirle();
+  else if ("vPaylas" in d) vitrinPaylas();
   return true;
 }
 document.addEventListener("change", e => { if (e.target.matches("[data-v-sira]")) { vFiltre.sira = e.target.value; ciz(); } });
 // kilitliyken dışarıdan gelen çağrılara karşı: fab ve üst butonlar
 ["#fab", "#btn-ayar", "#btn-para", "#btn-yenile"].forEach(s => $(s)?.addEventListener("click", e => { if (vitrinKilit) { e.stopImmediatePropagation(); } }, true));
+
+// ---------- VİTRİN LİNKİ: vitrin ürünleri buluta herkese açık anlık görüntü olarak yazılır
+function vitrinAnlik() {
+  return { kur: guncelKur(), zaman: new Date().toISOString(), urunler: vitrinler().map(x => ({ id: x.id, tip: x.tip, ad: x.ad || "", set: x.set || "", not: x.not || "", fiyat: Number(x.fiyat) || 0, para: x.para, durum: x.durum,
+    olusturma: x.olusturma || "", slabAd: x.tip === "slab" && x.slab ? slabAd(x) : "", gorsel: vGorsel(x), gorselBuyuk: vGorsel(x, true) })) };
+}
+let yayinZaman = null, sonYayin = "";
+function vitrinYayinla(hemen = false) {
+  if (!V.veri()?.ayar?.vitrinYayin || !B.bulutDurum().bagli) return Promise.resolve(false);
+  clearTimeout(yayinZaman);
+  return new Promise((ok, hata) => { yayinZaman = setTimeout(async () => {
+    const a = vitrinAnlik(), imza = JSON.stringify(a.urunler) + Math.round(a.kur);
+    if (!hemen && imza === sonYayin) return ok(false);
+    try { await B.vitrinYaz(a); sonYayin = imza; ok(true); } catch (e) { hata(e); }
+  }, hemen ? 0 : 2000); });
+}
+function vitrinLinki() {
+  const a = B.bulutAyar(), u = B.kullaniciId(); if (!a.url || !u) return null;
+  let h; try { h = new URL(a.url).hostname; } catch { return null; }
+  const p = /\.supabase\.co$/.test(h) ? `p=${h.split(".")[0]}` : `s=${encodeURIComponent(a.url)}`;
+  return `${location.origin}${location.pathname.replace(/[^/]*$/, "")}v.html#${p}&k=${encodeURIComponent(a.anahtar)}&u=${u}`;
+}
+async function vitrinPaylas() {
+  if (!B.bulutDurum().bagli) return sheetAc(`<h3>🔗 Vitrin linki</h3><p class="ipucu" style="margin-top:0">Link için uygulamada buluta giriş yapmış olman gerekiyor (Ayarlar > Bulut senkronu).</p>`);
+  sheetAc(`<h3>🔗 Vitrin linki</h3><div class="yukleniyor">Vitrin yayına hazırlanıyor…</div>`);
+  const ilk = !V.veri().ayar.vitrinYayin;
+  if (ilk) V.ayarGuncelle({ vitrinYayin: true });
+  try { await vitrinYayinla(true); }
+  catch (e) {
+    if (ilk) V.ayarGuncelle({ vitrinYayin: false });
+    return sheetAc(`<h3>🔗 Vitrin linki</h3>${e.message === "TABLO_YOK" ? `<p class="ipucu" style="margin-top:0">Bir kerelik kurulum gerekiyor: Supabase'de SQL Editor'ü aç, masaüstündeki <b>hugolizm-vitrin-link.sql</b> dosyasının içini yapıştırıp Run de. Sonra buraya geri gel.</p>` : `<p class="ipucu" style="margin-top:0;color:#ff8a80">${esc(e.message)}</p>`}`);
+  }
+  const link = vitrinLinki();
+  sheetAc(`<h3>🔗 Vitrin linkin hazır</h3>
+    <p class="ipucu" style="margin-top:0">Bu linki açan herkes sadece vitrindeki ürünleri ve senin fiyatlarını görür; koleksiyonun, alış fiyatların ve diğer her şey gizli kalır. Vitrine eklediğin, fiyatını değiştirdiğin ya da sattığın her şey linke birkaç saniyede yansır.</p>
+    <textarea id="vl-link" rows="3" readonly style="font-size:12px">${esc(link)}</textarea>
+    <div class="btn-sira"><button class="btn ana" id="vl-kopya">📋 Kopyala</button>${navigator.share ? `<button class="btn" id="vl-paylas">↗ Paylaş</button>` : ""}<a class="btn" href="${esc(link)}" target="_blank" rel="noopener">👁 Aç</a></div>
+    <button class="btn tehlike tam" id="vl-kapat" style="margin-top:14px">Linki yayından kaldır</button>`, kok => {
+    $("#vl-kopya", kok).addEventListener("click", async () => { try { await navigator.clipboard.writeText(link); } catch { $("#vl-link", kok).select(); document.execCommand("copy"); } bildir("Link kopyalandı ✓"); });
+    $("#vl-paylas", kok)?.addEventListener("click", () => navigator.share({ title: "hugolizm.tcg vitrin", text: "hugolizm.tcg satıştaki ürünler", url: link }).catch(() => { }));
+    $("#vl-kapat", kok).addEventListener("click", async () => {
+      if (!confirm("Vitrin linki kapatılsın mı? Linki açanlar boş vitrin görür.")) return;
+      V.ayarGuncelle({ vitrinYayin: false });
+      try { await B.vitrinYaz({ kur: guncelKur(), zaman: new Date().toISOString(), kapali: true, urunler: [] }); } catch { }
+      sheetKapat(); bildir("Vitrin linki kapatıldı");
+    });
+  });
+}
 
 // ---------- SLAB FİYATLARI (otomatik, eBay satışları)
 function gradedButon(urunId, slab, onek) {
@@ -1076,7 +1126,7 @@ document.addEventListener("click", async e => {
 
 // ---------- başlat
 (async function () {
-  V.yukle(); V.degisince(() => B.bulutaYaz(V.veri()));
+  V.yukle(); V.degisince(() => { B.bulutaYaz(V.veri()); vitrinYayinla().catch(e => console.warn("vitrin yayını", e)); });
   document.body.classList.toggle("vitrin-modu", vitrinKilit);
   B.durumDegisince(() => { if (aktifSayfa === "ayarlar") ciz(); });
   try { if (await B.bulutBaslat()) await senkronBasla(); } catch (er) { console.warn("bulut", er); }
@@ -1084,6 +1134,7 @@ document.addEventListener("click", async e => {
   await Promise.all([kurYukle(V.veri().ayar.kurElle), K.katalogYukle()]);
   for (const k of V.veri().kartlar) { const m = !k.slab && /^(PSA|CGC|BGS) (\d+(?:\.5)?)$/.exec(k.kondisyon || ""); if (m) V.kartGuncelle(k.id, { slab: { sirket: m[1], not: m[2], sertNo: "" }, degerGecmis: k.elleDeger != null && k.elleDeger !== "" ? [{ d: bugun(), v: Number(k.elleDeger) }] : [] }); }
   ciz();
+  vitrinYayinla().catch(() => { });
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => r.update()).catch(() => {});
     let yenilendi = false; // yeni sürüm devreye girince bir kez yenile
