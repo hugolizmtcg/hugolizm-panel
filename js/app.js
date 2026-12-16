@@ -616,7 +616,7 @@ async function guncellemeyiZorla() {
   try { const r = await navigator.serviceWorker?.getRegistrations(); for (const x of r || []) await x.unregister(); for (const k of await caches.keys()) if (k !== "hugolizm-resim") await caches.delete(k); } catch {}
   location.reload();
 }
-const SURUM = "v26 • 17 Aralık 2026";
+const SURUM = "v27 • 17 Aralık 2026";
 
 // ---------- ekleme akışı
 $("#fab").addEventListener("click", () => ekleAc());
@@ -1010,13 +1010,44 @@ function vitrinForm(id, yeni) {
     $("#v-sil", kok)?.addEventListener("click", () => { if (confirm("Bu ürün vitrinden kaldırılsın mı? (Koleksiyonundaki kayıt silinmez.)")) { V.vitrinSil(id); sheetKapat(); ciz(); } });
   });
 }
+// vitrine koleksiyondan ekleme: tür, portföy (dosya/binder), konum, dil, sıralama ve arama ile daralt
+const ksF = { tip: "kart", pf: "hepsi", konum: "hepsi", dil: "hepsi", sira: "deger", gizle: false, q: "" };
 function koleksiyondanSec() {
   const vit = new Set(vitrinler().filter(x => x.durum !== "satildi").map(x => x.kayitId));
-  const l = [...kartlarF().filter(k => k.durum !== "satildi").map(k => ({ tip: "kart", k, s: slabMi(k) })), ...slablarF().filter(k => k.durum !== "satildi").map(k => ({ tip: "kart", k, s: true })),
-    ...sealedF().filter(s => sealedHesap(s).kalan > 0).map(s => ({ tip: "sealed", k: s }))].filter((o, i, a) => a.findIndex(y => y.k.id === o.k.id) === i);
-  const satir = o => { const u = K.urun(o.k.urunId); return `<button class="liste-satir" data-ks="${o.tip}:${o.k.id}" data-ara="${esc(((u?.ad || o.k.ad || "") + " " + (u?.set || "")).toLocaleLowerCase("tr"))}"><img ${RS(o.k.urunId, false, o.k.foto)} alt=""><div class="orta"><b>${esc(u?.ad || o.k.ad || "")}</b><span>${o.s ? "🏆 " + esc(slabAd(o.k)) + " • " : o.tip === "sealed" ? "📦 " : ""}${esc(u?.setKisa || u?.set || "")}</span></div><div class="sag">${vit.has(o.k.id) ? "<b>Vitrinde</b>" : ""}</div></button>`; };
-  sheetAc(`<h3>Koleksiyonumdan vitrine</h3><input id="ks-ara" placeholder="Ara: charizard, 151, ETB…" autocomplete="off"><div id="ks-liste" style="margin-top:10px">${l.map(satir).join("") || `<div class="bos">Koleksiyonunda ürün yok.</div>`}</div>`, kok => {
-    $("#ks-ara", kok).addEventListener("input", e => { const q = e.target.value.toLocaleLowerCase("tr").trim(); kok.querySelectorAll("[data-ks]").forEach(b => { b.hidden = q && !q.split(/\s+/).every(w => b.dataset.ara.includes(w)); }); });
+  const hepsi = [...V.veri().kartlar.filter(k => k.durum !== "satildi").map(k => ({ tip: slabMi(k) ? "slab" : "kart", k, deger: kartHesap(k).piyasaUSD })),
+    ...V.veri().sealed.filter(s => sealedHesap(s).kalan > 0).map(s => ({ tip: "sealed", k: s, deger: sealedHesap(s).piyasaUSD }))];
+  const say = t => hepsi.filter(o => o.tip === t).length;
+  if (!say(ksF.tip)) ksF.tip = ["kart", "slab", "sealed"].find(say) || "kart";
+  const satir = o => { const u = K.urun(o.k.urunId);
+    return `<button class="liste-satir" data-ks="${o.tip === "sealed" ? "sealed" : "kart"}:${o.k.id}"><img ${RS(o.k.urunId, false, o.k.foto)} alt=""><div class="orta"><b>${esc(u?.ad || o.k.ad || "")}</b><span>${o.tip === "slab" ? "🏆 " + esc(slabAd(o.k)) + " • " : ""}${u?.dil === "JP" ? "🇯🇵 " : ""}${esc(u?.set || o.k.set || "")}</span><span>${esc(pfAd(o.k))}${o.k.konum ? " • " + esc(o.k.konum) : ""}${Number(o.k.adet || 1) > 1 ? " • ×" + o.k.adet : ""}</span></div><div class="sag">${o.deger != null ? fUSD(o.deger) : "—"}${vit.has(o.k.id) ? `<small class="ks-vitrinde">Vitrinde</small>` : ""}</div></button>`; };
+  const liste = () => {
+    const q = ksF.q.toLocaleLowerCase("tr").trim().split(/\s+/).filter(Boolean);
+    const l = hepsi.filter(o => o.tip === ksF.tip && (ksF.pf === "hepsi" || pfAd(o.k) === ksF.pf) && (ksF.konum === "hepsi" || (o.k.konum || "") === ksF.konum)
+      && (ksF.dil === "hepsi" || dilOf(o.k.urunId) === ksF.dil) && !(ksF.gizle && vit.has(o.k.id))
+      && (!q.length || (() => { const u = K.urun(o.k.urunId), m = `${u?.ad || o.k.ad || ""} ${u?.set || ""} ${u?.numara || ""} ${o.k.not || ""}`.toLocaleLowerCase("tr"); return q.every(w => m.includes(w)); })()));
+    const sr = { deger: (a, b) => (b.deger ?? -1) - (a.deger ?? -1), ucuz: (a, b) => (a.deger ?? 1e9) - (b.deger ?? 1e9), ad: (a, b) => (K.urun(a.k.urunId)?.ad || a.k.ad || "").localeCompare(K.urun(b.k.urunId)?.ad || b.k.ad || "", "tr"), yeni: (a, b) => (b.k.olusturma || "").localeCompare(a.k.olusturma || "") }[ksF.sira];
+    l.sort(sr);
+    return `<div class="sonuc-sayi">${l.length} ürün${l.length > 80 ? " • ilk 80'i gösteriliyor, filtreyle daralt" : ""}</div>` + (l.slice(0, 80).map(satir).join("") || `<div class="bos">Bu filtrelerde ürün yok.</div>`);
+  };
+  const konumlar = [...new Set(hepsi.filter(o => o.tip === ksF.tip).map(o => o.k.konum).filter(Boolean))];
+  if (ksF.konum !== "hepsi" && !konumlar.includes(ksF.konum)) ksF.konum = "hepsi";
+  const sec = (ad, deger, ops) => `<select data-ksf="${ad}">${ops.map(([v, a]) => `<option value="${esc(v)}" ${deger === v ? "selected" : ""}>${esc(a)}</option>`).join("")}</select>`;
+  sheetAc(`<h3>Koleksiyonumdan vitrine</h3>
+    <div class="para-sec" id="ks-tip">${[["kart", "🃏 Kartlar"], ["slab", "🏆 Slablar"], ["sealed", "📦 Kapalı"]].map(([t, a]) => `<button type="button" data-kst="${t}" class="${ksF.tip === t ? "aktif" : ""}" ${say(t) ? "" : "disabled"}>${a} <small>${say(t)}</small></button>`).join("")}</div>
+    <div class="ks-filtre">
+      <label>Portföy / dosya${sec("pf", ksF.pf, [["hepsi", "Tüm portföyler"], ...portfoyler().map(p => [p, p])])}</label>
+      ${konumlar.length ? `<label>Konum${sec("konum", ksF.konum, [["hepsi", "Tüm konumlar"], ...konumlar.map(p => [p, p])])}</label>` : ""}
+      <label>Dil${sec("dil", ksF.dil, [["hepsi", "Tüm diller"], ["EN", "İngilizce"], ["JP", "Japonca"]])}</label>
+      <label>Sırala${sec("sira", ksF.sira, [["deger", "Değer: yüksekten"], ["ucuz", "Değer: düşükten"], ["ad", "İsim (A→Z)"], ["yeni", "En son eklenen"]])}</label>
+    </div>
+    <input id="ks-ara" placeholder="Ara: charizard, 151, 199…" autocomplete="off" value="${esc(ksF.q)}">
+    <label class="onay" style="margin-top:8px"><input type="checkbox" id="ks-gizle" ${ksF.gizle ? "checked" : ""}> Vitrinde olanları gizle</label>
+    <div id="ks-liste" style="margin-top:8px">${liste()}</div>`, kok => {
+    const yenile = () => { $("#ks-liste", kok).innerHTML = liste(); };
+    kok.querySelectorAll("[data-kst]").forEach(b => b.addEventListener("click", () => { ksF.tip = b.dataset.kst; koleksiyondanSec(); }));
+    kok.querySelectorAll("[data-ksf]").forEach(s => s.addEventListener("change", () => { ksF[s.dataset.ksf] = s.value; yenile(); }));
+    $("#ks-ara", kok).addEventListener("input", e => { ksF.q = e.target.value; yenile(); });
+    $("#ks-gizle", kok).addEventListener("change", e => { ksF.gizle = e.target.checked; yenile(); });
     $("#ks-liste", kok).addEventListener("click", e => { const b = e.target.closest("[data-ks]"); if (!b) return; const [t, i] = b.dataset.ks.split(":"); vitrineKoy(t, i); });
   });
 }

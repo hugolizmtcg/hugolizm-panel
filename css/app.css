@@ -385,3 +385,14 @@ table.degisim td:first-child { font-weight: 800; }
 /* v26: arama sonuç sayısı + daha fazla */
 .sonuc-sayi { grid-column: 1 / -1; font-size: 12px; color: var(--soluk); padding: 2px 2px 4px; }
 .daha-fazla { grid-column: 1 / -1; margin-top: 4px; }
+
+/* v27: vitrine koleksiyondan ekleme filtreleri */
+.ks-filtre { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+.ks-filtre label { margin: 0; font-size: 11px; }
+.ks-filtre select { margin-top: 4px; padding: 9px 10px; font-size: 13px; }
+#ks-tip small { opacity: .6; font-weight: 600; }
+#ks-tip button:disabled { opacity: .35; }
+.liste-satir .orta span + span { font-size: 11px; opacity: .8; }
+.ks-vitrinde { display: block; font-size: 10.5px; font-weight: 800; color: var(--yesil); }
+#ks-liste .liste-satir .orta span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ks-liste .liste-satir .orta { min-width: 0; flex: 1; }
