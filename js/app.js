@@ -621,7 +621,7 @@ async function guncellemeyiZorla() {
   try { const r = await navigator.serviceWorker?.getRegistrations(); for (const x of r || []) await x.unregister(); for (const k of await caches.keys()) if (k !== "hugolizm-resim") await caches.delete(k); } catch {}
   location.reload();
 }
-const SURUM = "v31 • 18 Aralık 2026";
+const SURUM = "v32 • 18 Aralık 2026";
 
 // ---------- ekleme akışı
 $("#fab").addEventListener("click", () => ekleAc());
@@ -1124,7 +1124,8 @@ function bosKisa(ad, haric) {
 }
 function kisaAta() { for (const m of magazalar()) if (!m.kisa) V.magazaGuncelle(m.id, { kisa: bosKisa(m.ad, m.id) }); }
 let kisaAyar = null; // vitrin-ayar.json: kısa linklerin bağlı olduğu bulut (yalnızca herkese açık anon anahtar)
-fetch("vitrin-ayar.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : null).then(j => { kisaAyar = j; }).catch(() => { });
+const kisaYukle = () => fetch("vitrin-ayar.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => { if (j) kisaAyar = j; }).catch(() => { });
+kisaYukle();
 const kisaVar = () => !!(kisaAyar && kisaAyar.u && kisaAyar.u === B.kullaniciId());
 function vitrinLinki(mid = "ana") {
   const a = B.bulutAyar(), u = B.kullaniciId(); if (!a.url || !u) return null;
@@ -1137,6 +1138,7 @@ async function vitrinPaylas() {
   if (!B.bulutDurum().bagli) return sheetAc(`<h3>🔗 Vitrin linki</h3><p class="ipucu" style="margin-top:0">Link için uygulamada buluta giriş yapmış olman gerekiyor (Ayarlar > Bulut senkronu).</p>`);
   sheetAc(`<h3>🔗 Vitrin linki</h3><div class="yukleniyor">Vitrin yayına hazırlanıyor…</div>`);
   kisaAta();
+  if (!kisaVar()) await kisaYukle(); // ayar sonradan eklendiyse uygulamayı yenilemeden kısa linke geç
   const ilk = !V.veri().ayar.vitrinYayin;
   if (ilk) V.ayarGuncelle({ vitrinYayin: true });
   try { await vitrinYayinla(true); }
