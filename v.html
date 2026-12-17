@@ -30,7 +30,8 @@ let veri = null, tip = "hepsi", sira = "yeni", mag = "ana", tekMagaza = false;
 const ANA = { id: "ana", ad: "hugolizm.tcg", aciklama: "Pokémon TCG • kart, slab ve kapalı ürün", iletisim: "Instagram & TikTok @hugolizm.tcg" };
 const mList = () => (veri.magazalar && veri.magazalar.length ? veri.magazalar : [ANA]);
 const mAktif = () => mList().find(m => m.id === mag) || mList()[0];
-const logo = m => m.id === "ana" ? '<img src="icons/logo.png" alt="">' : `<div class="v-harf">${esc((m.ad || "?").trim().charAt(0).toLocaleUpperCase("tr"))}</div>`;
+const logoOk = l => typeof l === "string" && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(l);
+const logo = m => logoOk(m.logo) ? `<img src="${m.logo}" alt="">` : m.id === "ana" ? '<img src="icons/logo.png" alt="">' : `<div class="v-harf">${esc((m.ad || "?").trim().charAt(0).toLocaleUpperCase("tr"))}</div>`;
 const tlOf = x => x.para === "USD" ? x.fiyat * veri.kur : x.fiyat;
 function fiyat(x) {
   const usd = x.para === "USD" ? x.fiyat : x.fiyat / veri.kur;

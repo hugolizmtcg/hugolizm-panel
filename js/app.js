@@ -50,6 +50,10 @@ const YER_TUTUCU = "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns="
 window.resimHata = img => { const y = img.dataset.y; if (y) { img.removeAttribute("data-y"); img.src = y; } else { img.onerror = null; img.src = YER_TUTUCU; } };
 const RS = (id, buyuk = false, foto = null) => foto ? `src="${foto}"` : `src="${K.resim(id, buyuk)}" data-y="${buyuk ? YER_TUTUCU : K.resim(id, true)}" onerror="resimHata(this)"`;
 // kendi fotoğrafı: küçültüp (en fazla 480px) JPEG veri adresi olarak sakla
+function logoKucult(dosya) {
+  return new Promise((ok, hata) => { const img = new Image(); img.onload = () => { const o = Math.min(1, 200 / Math.max(img.width, img.height)); const c = document.createElement("canvas"); c.width = Math.round(img.width * o); c.height = Math.round(img.height * o); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src); let d = c.toDataURL("image/webp", 0.85); if (!d.startsWith("data:image/webp")) d = c.toDataURL("image/png"); ok(d); }; img.onerror = hata; img.src = URL.createObjectURL(dosya); });
+}
+const logoGecerli = l => typeof l === "string" && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(l);
 function fotoKucult(dosya) {
   return new Promise((ok, hata) => { const img = new Image(); img.onload = () => { const o = Math.min(1, 480 / Math.max(img.width, img.height)); const c = document.createElement("canvas"); c.width = Math.round(img.width * o); c.height = Math.round(img.height * o); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src); ok(c.toDataURL("image/jpeg", 0.72)); }; img.onerror = hata; img.src = URL.createObjectURL(dosya); });
 }
@@ -617,7 +621,7 @@ async function guncellemeyiZorla() {
   try { const r = await navigator.serviceWorker?.getRegistrations(); for (const x of r || []) await x.unregister(); for (const k of await caches.keys()) if (k !== "hugolizm-resim") await caches.delete(k); } catch {}
   location.reload();
 }
-const SURUM = "v29 • 17 Aralık 2026";
+const SURUM = "v30 • 17 Aralık 2026";
 
 // ---------- ekleme akışı
 $("#fab").addEventListener("click", () => ekleAc());
@@ -862,7 +866,7 @@ const tumMagazalar = () => [ANA_MAGAZA, ...magazalar()];
 const mAktif = () => { const m = tumMagazalar().find(x => x.id === vMagaza); if (!m) vMagaza = "ana"; return m || ANA_MAGAZA; };
 const mSec = id => { vMagaza = id; localStorage.setItem("hugolizm-vitrin-magaza", id); };
 const mUrunler = (id = vMagaza) => vitrinler().filter(x => (x.magaza || "ana") === id);
-const mLogo = m => m.id === "ana" ? `<img src="icons/logo.png" alt="">` : `<div class="v-harf">${esc((m.ad || "?").trim().charAt(0).toLocaleUpperCase("tr"))}</div>`;
+const mLogo = m => logoGecerli(m.logo) ? `<img src="${m.logo}" alt="">` : m.id === "ana" ? `<img src="icons/logo.png" alt="">` : `<div class="v-harf">${esc((m.ad || "?").trim().charAt(0).toLocaleUpperCase("tr"))}</div>`;
 function magazaSerit(yonet) {
   if (!magazalar().length && !yonet) return "";
   return `<div class="v-magazalar"><span>${yonet ? "Mağazalarım" : "Mağazalar"}</span><div class="chip-sira">${tumMagazalar().map(m => `<button class="chip ${m.id === vMagaza ? "aktif" : ""}" data-vm="${esc(m.id)}">${esc(m.ad)}${yonet ? ` <small>${mUrunler(m.id).filter(x => x.durum !== "satildi").length}</small>` : ""}</button>`).join("")}${yonet ? `<button class="chip v-m-ekle" data-v-mekle>＋ Mağaza ekle</button>` : ""}</div></div>`;
@@ -1095,7 +1099,7 @@ document.addEventListener("change", e => { if (e.target.matches("[data-v-sira]")
 
 // ---------- VİTRİN LİNKİ: vitrin ürünleri buluta herkese açık anlık görüntü olarak yazılır
 function vitrinAnlik() {
-  return { kur: guncelKur(), zaman: new Date().toISOString(), magazalar: tumMagazalar().map(m => ({ id: m.id, ad: m.ad || "", aciklama: m.aciklama || "", iletisim: m.iletisim || "" })),
+  return { kur: guncelKur(), zaman: new Date().toISOString(), magazalar: tumMagazalar().map(m => ({ id: m.id, ad: m.ad || "", aciklama: m.aciklama || "", iletisim: m.iletisim || "", ...(logoGecerli(m.logo) ? { logo: m.logo } : {}) })),
     urunler: vitrinler().map(x => ({ id: x.id, magaza: x.magaza || "ana", tip: x.tip, ad: x.ad || "", set: x.set || "", not: x.not || "", fiyat: Number(x.fiyat) || 0, para: x.para, durum: x.durum,
     olusturma: x.olusturma || "", slabAd: x.tip === "slab" && x.slab ? slabAd(x) : "", gorsel: vGorsel(x), gorselBuyuk: vGorsel(x, true) })) };
 }
@@ -1157,14 +1161,20 @@ function magazaForm(id) {
   const n = id ? mUrunler(id).length : 0;
   sheetAc(`<h3>${id ? "Mağazayı düzenle" : "＋ Yeni mağaza"}</h3>
     <p class="ipucu" style="margin-top:0">Her mağazanın kendi vitrini ve kendi paylaşılabilir linki olur. Ürünlerini ve fiyatlarını sen girersin; senin ana vitrin linkinde de mağazalar listesinde görünür.</p>
+    <label>Logo</label><div class="foto-sira m-logo-sira"><div id="m-logo-on">${mLogo(m.id ? m : { id: "yeni", ad: m.ad || "?" })}</div><label class="btn" style="margin:0;text-transform:none;letter-spacing:0;color:inherit;font-size:14px;flex:1">🖼 ${logoGecerli(m.logo) ? "Logoyu değiştir" : "Logo ekle"}<input type="file" id="m-logo" accept="image/*" hidden></label><button class="btn" type="button" id="m-logo-sil" ${logoGecerli(m.logo) ? "" : "hidden"}>Kaldır</button></div>
     <label>Mağaza adı</label><input id="m-ad" value="${esc(m.ad)}" placeholder="örn. Kanto Kart Dükkanı" maxlength="40">
     <label>Kısa açıklama</label><input id="m-aciklama" value="${esc(m.aciklama || "")}" placeholder="örn. Japon kartlar ve slablar" maxlength="80">
     <label>İletişim (müşteri görür)</label><input id="m-iletisim" value="${esc(m.iletisim || "")}" placeholder="örn. Instagram @magaza • 05xx..." maxlength="80">
     <button class="btn ana tam" id="m-kaydet">${id ? "Kaydet" : "Mağazayı ekle"}</button>
     ${id ? `<button class="btn tehlike tam" id="m-sil">Mağazayı sil${n ? ` (${n} ürünüyle)` : ""}</button>` : ""}`, kok => {
     $("#m-ad", kok).focus();
+    let logo = logoGecerli(m.logo) ? m.logo : "";
+    const logoCiz = () => { $("#m-logo-on", kok).innerHTML = mLogo({ id: "yeni", ad: $("#m-ad", kok).value || "?", logo }); $("#m-logo-sil", kok).hidden = !logo; };
+    $("#m-ad", kok).addEventListener("input", () => { if (!logo) logoCiz(); });
+    $("#m-logo", kok).addEventListener("change", async e => { const f = e.target.files[0]; if (!f) return; try { logo = await logoKucult(f); logoCiz(); } catch { bildir("Bu görsel açılamadı"); } });
+    $("#m-logo-sil", kok).addEventListener("click", () => { logo = ""; logoCiz(); });
     $("#m-kaydet", kok).addEventListener("click", () => {
-      const d = { ad: $("#m-ad", kok).value.trim(), aciklama: $("#m-aciklama", kok).value.trim(), iletisim: $("#m-iletisim", kok).value.trim() };
+      const d = { ad: $("#m-ad", kok).value.trim(), aciklama: $("#m-aciklama", kok).value.trim(), iletisim: $("#m-iletisim", kok).value.trim(), logo };
       if (!d.ad) return bildir("Mağaza adını yaz");
       if (tumMagazalar().some(x => x.id !== id && x.ad.toLocaleLowerCase("tr") === d.ad.toLocaleLowerCase("tr"))) return bildir("Bu isimde bir mağaza zaten var");
       if (id) V.magazaGuncelle(id, d); else mSec(V.magazaEkle(d).id);
