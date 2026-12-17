@@ -1,0 +1,25 @@
+# Kısa vitrin linklerinin önizleme sayfalarını (logo, ad, açıklama) günceller
+name: Vitrin önizleme sayfaları
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch: {}
+  push:
+    paths: ["vitrin-ayar.json", "scripts/vitrin-sayfalar.mjs"]
+permissions:
+  contents: write
+concurrency: { group: vitrin-sayfalar, cancel-in-progress: false }
+jobs:
+  uret:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-save --no-package-lock sharp@0.33
+      - run: node scripts/vitrin-sayfalar.mjs
+      - run: |
+          git config user.name "hugolizm-bot"
+          git config user.email "hugolizm-bot@users.noreply.github.com"
+          git add -A m
+          git diff --cached --quiet || (git commit -m "Vitrin önizleme sayfaları" && git pull --rebase && git push)

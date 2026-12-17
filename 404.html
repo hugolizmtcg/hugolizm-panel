@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Vitrin</title>
+<style>body{background:#0a0a0a;color:#fff;font-family:system-ui,sans-serif;text-align:center;padding-top:30vh}</style></head>
+<body><p id="y">Sayfa bulunamadı.</p>
+<script>
+// Önizleme sayfası henüz üretilmemiş yeni bir kısa link (…/m/magaza-adi) gelirse doğrudan vitrine yönlendir
+var p = location.pathname, i = p.indexOf("/m/");
+if (i >= 0) { var k = p.slice(i + 3).split("/")[0]; if (/^[a-z0-9-]{2,30}$/.test(k)) { document.getElementById("y").textContent = "Vitrin açılıyor…"; location.replace(p.slice(0, i) + "/v.html#m=" + k); } }
+</script></body></html>

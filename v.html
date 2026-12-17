@@ -27,7 +27,7 @@ const usdKisa = n => new Intl.NumberFormat("en-US", { style: "currency", currenc
 const kisa = ad => String(ad || "").replace(/ - \d.*$/, "").replace(/\s*\(.*?\)/g, "");
 const DURUM = { satista: "Satışta", rezerve: "Rezerve", satildi: "Satıldı" };
 let veri = null, tip = "hepsi", sira = "yeni", mag = "ana", tekMagaza = false;
-const ANA = { id: "ana", ad: "hugolizm.tcg", aciklama: "Pokémon TCG • kart, slab ve kapalı ürün", iletisim: "Instagram & TikTok @hugolizm.tcg" };
+const ANA = { id: "ana", kisa: "hugolizm-tcg", ad: "hugolizm.tcg", aciklama: "Pokémon TCG • kart, slab ve kapalı ürün", iletisim: "Instagram & TikTok @hugolizm.tcg" };
 const mList = () => (veri.magazalar && veri.magazalar.length ? veri.magazalar : [ANA]);
 const mAktif = () => mList().find(m => m.id === mag) || mList()[0];
 const logoOk = l => typeof l === "string" && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(l);
@@ -66,7 +66,10 @@ document.addEventListener("click", e => {
 document.addEventListener("change", e => { if (e.target.id === "sira") { sira = e.target.value; ciz(); } });
 (async () => {
   const q = new URLSearchParams(location.hash.slice(1));
-  const url = q.get("s") || (q.get("p") ? `https://${q.get("p")}.supabase.co` : null), k = q.get("k"), u = q.get("u");
+  let url = q.get("s") || (q.get("p") ? `https://${q.get("p")}.supabase.co` : null), k = q.get("k"), u = q.get("u");
+  if (!url) { // kısa link (…/m/magaza-adi/ → v.html#m=magaza-adi): bağlantı bilgisi vitrin-ayar.json'dan
+    try { const c = await (await fetch("vitrin-ayar.json", { cache: "no-cache" })).json(); if (/^[a-z0-9]{20}$/.test(c.p || "")) url = `https://${c.p}.supabase.co`; else if (c.s) url = c.s; k = c.k; u = c.u; } catch { }
+  }
   try {
     if (!url || !k || !/^[0-9a-f-]{36}$/i.test(u || "")) throw new Error("Link eksik ya da hatalı");
     const r = await fetch(`${new URL(url).origin}/rest/v1/vitrin_yayin?user_id=eq.${u}&select=veri`, { headers: { apikey: k, Authorization: `Bearer ${k}` } });
@@ -75,7 +78,7 @@ document.addEventListener("change", e => { if (e.target.id === "sira") { sira = 
     if (!j.length) throw new Error("Vitrin bulunamadı");
     veri = j[0].veri;
     const qm = q.get("m");
-    if (qm) { if (!mList().some(x => x.id === qm)) throw new Error("Bu mağaza bulunamadı"); mag = qm; tekMagaza = true; }
+    if (qm) { const b = mList().find(x => x.id === qm || x.kisa === qm); if (!b) throw new Error("Bu mağaza bulunamadı"); mag = b.id; tekMagaza = b.id !== "ana"; }
     ciz();
   } catch (e) {
     $("#sayfa").innerHTML = `<div class="v-bas"><img src="icons/logo.png" alt=""><div><b>hugolizm.tcg</b><span>Vitrin</span></div></div><div class="v-bos">${esc(e.message)}</div>`;

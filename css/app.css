@@ -423,3 +423,8 @@ table.degisim td:first-child { font-weight: 800; }
 #m-logo-on img, #m-logo-on .v-harf { width: 58px; height: 58px; border-radius: 16px; background: #fff; object-fit: contain; display: block; }
 #m-logo-on .v-harf { background: #e3350d; display: grid; }
 .v-bas img { flex: none; }
+
+/* v31 kısa link adı */
+.m-kisa-sira { display: flex; align-items: center; gap: 6px; }
+.m-kisa-sira span { color: var(--soluk); font-size: 14px; flex: none; }
+.m-kisa-sira input { flex: 1; }
