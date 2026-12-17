@@ -428,3 +428,11 @@ table.degisim td:first-child { font-weight: 800; }
 .m-kisa-sira { display: flex; align-items: center; gap: 6px; }
 .m-kisa-sira span { color: var(--soluk); font-size: 14px; flex: none; }
 .m-kisa-sira input { flex: 1; }
+
+/* v34 bilgisayarda üst başlık ortada */
+.ust-btnlar { display: flex; align-items: center; gap: 10px; flex: none; }
+@media (min-width: 760px) {
+  .ust { justify-content: center; }
+  .ust-yazi { flex: none; }
+  .ust-btnlar { position: absolute; right: 16px; bottom: 10px; }
+}
