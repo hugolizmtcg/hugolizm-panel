@@ -356,6 +356,7 @@ function istekAldim(id) {
 
 const SAYFALAR = {
   vitrinYonet() { return vitrinYonetSayfa(); },
+  magazaListe() { return magazaListeSayfa(); },
   istek() { return istekSayfa(); },
   master() {
     const m = aktifMaster && (V.veri().masterler || []).find(x => x.id === aktifMaster);
@@ -545,14 +546,14 @@ if (!azHareket) {
 function ciz() {
   document.body.classList.toggle("vitrin-modu", vitrinKilit);
   if (vitrinKilit) { $("#sayfa").innerHTML = vitrinSayfa(); $("#kur-etiket").textContent = "Satıştaki ürünler"; return; }
-  $("#sayfa").innerHTML = (!["ayarlar", "istek", "master", "vitrinYonet"].includes(aktifSayfa) ? pfBar() : "") + SAYFALAR[aktifSayfa]();
+  $("#sayfa").innerHTML = (!["ayarlar", "istek", "master", "vitrinYonet", "magazaListe"].includes(aktifSayfa) ? pfBar() : "") + SAYFALAR[aktifSayfa]();
   sayacOynat();
   if (aktifSayfa === "koleksiyon") kolDoldur();
   if (aktifSayfa === "istek") istekDoldur();
-  document.querySelectorAll(".altnav button").forEach(b => b.classList.toggle("aktif", b.dataset.git === (aktifSayfa === "vitrinYonet" ? "vitrin" : aktifSayfa)));
+  document.querySelectorAll(".altnav button").forEach(b => b.classList.toggle("aktif", b.dataset.git === (["vitrinYonet", "magazaListe"].includes(aktifSayfa) ? "vitrin" : aktifSayfa)));
   const kb = kurBilgi(); $("#kur-etiket").textContent = `1 $ = ${guncelKur().toFixed(2)} ₺ • ${PF === "hepsi" ? "Tüm portföyler" : PF} • ${kartlarF().length} kart, ${slablarF().length} slab, ${sealedF().length} kapalı`;
 }
-document.querySelectorAll(".altnav button").forEach(b => b.addEventListener("click", () => { if (b.dataset.git === "vitrin") return vitrinAc(); aktifSayfa = b.dataset.git; ciz(); window.scrollTo(0, 0); }));
+document.querySelectorAll(".altnav button").forEach(b => b.addEventListener("click", () => { if (b.dataset.git === "vitrin") { aktifSayfa = "magazaListe"; ciz(); return window.scrollTo(0, 0); } aktifSayfa = b.dataset.git; ciz(); window.scrollTo(0, 0); }));
 
 $("#sayfa").addEventListener("click", e => {
   if (vitrinTikla(e)) return;
@@ -616,7 +617,7 @@ async function guncellemeyiZorla() {
   try { const r = await navigator.serviceWorker?.getRegistrations(); for (const x of r || []) await x.unregister(); for (const k of await caches.keys()) if (k !== "hugolizm-resim") await caches.delete(k); } catch {}
   location.reload();
 }
-const SURUM = "v28 • 17 Aralık 2026";
+const SURUM = "v29 • 17 Aralık 2026";
 
 // ---------- ekleme akışı
 $("#fab").addEventListener("click", () => ekleAc());
@@ -908,7 +909,7 @@ function vitrinUrunAc(id) {
 function vitrinYonetSayfa() {
   const mg = mAktif(), l = [...mUrunler()].sort((a, b) => (a.durum === "satildi") - (b.durum === "satildi") || (b.olusturma || "").localeCompare(a.olusturma || ""));
   const sat = l.filter(x => x.durum !== "satildi"), rez = l.filter(x => x.durum === "rezerve").length, satildi = l.length - sat.length;
-  return `${magazaSerit(true)}<div class="v-bas v-yonet-bas">${mLogo(mg)}<div><b>${mg.id === "ana" ? "Vitrinim" : esc(mg.ad)}</b><span>${mg.id === "ana" ? "Müşteriler bu ürünleri ve senin fiyatlarını görür" : "Eklediğin mağaza • ürünleri ve fiyatları sen girersin"}</span></div>${mg.id !== "ana" ? `<button class="v-m-duz" data-v-mduz="${esc(mg.id)}" aria-label="Mağazayı düzenle">✎</button>` : ""}</div>
+  return `<button class="v-geri" data-v-liste>‹ Mağazalar</button><div class="v-bas v-yonet-bas">${mLogo(mg)}<div><b>${mg.id === "ana" ? "Vitrinim" : esc(mg.ad)}</b><span>${mg.id === "ana" ? "Müşteriler bu ürünleri ve senin fiyatlarını görür" : "Eklediğin mağaza • ürünleri ve fiyatları sen girersin"}</span></div>${mg.id !== "ana" ? `<button class="v-m-duz" data-v-mduz="${esc(mg.id)}" aria-label="Mağazayı düzenle">✎</button>` : ""}</div>
     <div class="v-ozet"><div><span>Satışta</span><b>${sat.length - rez}</b></div><div><span>Rezerve</span><b>${rez}</b></div><div><span>Satıldı</span><b>${satildi}</b></div><div class="genis"><span>Vitrin toplamı</span><b class="yesil">${vToplam(sat)}</b></div></div>
     <button class="btn ana tam v-ac-btn" data-v-kilitle>🔒 Vitrini aç • müşteri görünümü</button>
     <div class="btn-sira"><button class="btn" data-v-koleksiyon>＋ Koleksiyonumdan</button><button class="btn" data-v-katalog>＋ Katalogdan</button></div>
@@ -1067,7 +1068,7 @@ function koleksiyondanSec() {
 }
 // vitrin sayfalarındaki tıklamalar; işlendiyse true
 function vitrinTikla(e) {
-  const t = e.target.closest("[data-vf],[data-vm],[data-v-ac],[data-v-kilit],[data-v-kilitle],[data-v-koleksiyon],[data-v-katalog],[data-v-duzenle],[data-v-yonet],[data-v-pin],[data-v-paylas],[data-v-mekle],[data-v-mduz]");
+  const t = e.target.closest("[data-vf],[data-vm],[data-v-ac],[data-v-kilit],[data-v-kilitle],[data-v-koleksiyon],[data-v-katalog],[data-v-duzenle],[data-v-yonet],[data-v-pin],[data-v-paylas],[data-v-mekle],[data-v-mduz],[data-v-liste],[data-v-mgir]");
   if (!t) return false;
   const d = t.dataset;
   if (d.vf) { vFiltre.tip = d.vf; ciz(); }
@@ -1079,11 +1080,13 @@ function vitrinTikla(e) {
   else if ("vKoleksiyon" in d) koleksiyondanSec();
   else if ("vKatalog" in d) ekleAc("kart", "", "vitrin");
   else if (d.vDuzenle) vitrinForm(d.vDuzenle);
-  else if ("vYonet" in d) { aktifSayfa = "vitrinYonet"; ciz(); window.scrollTo(0, 0); }
+  else if ("vYonet" in d) { aktifSayfa = "magazaListe"; ciz(); window.scrollTo(0, 0); }
   else if ("vPin" in d) pinBelirle();
   else if ("vPaylas" in d) vitrinPaylas();
   else if ("vMekle" in d) magazaForm();
   else if (d.vMduz) magazaForm(d.vMduz);
+  else if ("vListe" in d) { aktifSayfa = "magazaListe"; ciz(); window.scrollTo(0, 0); }
+  else if (d.vMgir) { mSec(d.vMgir); vFiltre.tip = "hepsi"; aktifSayfa = "vitrinYonet"; ciz(); window.scrollTo(0, 0); }
   return true;
 }
 document.addEventListener("change", e => { if (e.target.matches("[data-v-sira]")) { vFiltre.sira = e.target.value; ciz(); } });
@@ -1139,6 +1142,15 @@ async function vitrinPaylas() {
   });
 }
 
+// Vitrin sekmesinin ilk sayfası: mağaza listesi
+function magazaListeSayfa() {
+  const satir = m => { const l = mUrunler(m.id), sat = l.filter(x => x.durum !== "satildi");
+    return `<button class="m-satir" data-v-mgir="${esc(m.id)}">${mLogo(m)}<div class="orta"><b>${esc(m.ad)}${m.id === "ana" ? ` <small class="m-benim">Benim</small>` : ""}</b><span>${esc(m.aciklama || "")}</span><span>${sat.length} ürün satışta${sat.length ? " • " + vToplam(sat) : ""}</span></div><span class="ok">›</span></button>`; };
+  return `<h2>Vitrin</h2><p class="ipucu" style="margin:-4px 2px 12px">Bir mağazaya dokun → ürünlerini düzenle, müşteri görünümünü aç ya da linkini paylaş.</p>
+    <div class="m-liste">${tumMagazalar().map(satir).join("")}</div>
+    <button class="btn tam m-ekle" data-v-mekle>＋ Yeni mağaza ekle</button>`;
+}
+
 // mağaza ekle / düzenle
 function magazaForm(id) {
   const m = id ? magazalar().find(x => x.id === id) : { ad: "", aciklama: "", iletisim: "" }; if (!m) return;
@@ -1160,7 +1172,7 @@ function magazaForm(id) {
     });
     $("#m-sil", kok)?.addEventListener("click", () => {
       if (!confirm(`"${m.ad}" mağazası${n ? ` ve vitrinindeki ${n} ürün` : ""} silinsin mi? Bu mağazanın linki de çalışmaz olur.`)) return;
-      V.magazaSil(id); mSec("ana"); sheetKapat(); ciz(); bildir("Mağaza silindi");
+      V.magazaSil(id); mSec("ana"); sheetKapat(); aktifSayfa = "magazaListe"; ciz(); bildir("Mağaza silindi");
     });
   });
 }
