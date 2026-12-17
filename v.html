@@ -26,24 +26,29 @@ const tl0 = new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY",
 const usdKisa = n => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: n >= 100 ? 0 : 2 }).format(n);
 const kisa = ad => String(ad || "").replace(/ - \d.*$/, "").replace(/\s*\(.*?\)/g, "");
 const DURUM = { satista: "Satışta", rezerve: "Rezerve", satildi: "Satıldı" };
-let veri = null, tip = "hepsi", sira = "yeni";
+let veri = null, tip = "hepsi", sira = "yeni", mag = "ana", tekMagaza = false;
+const ANA = { id: "ana", ad: "hugolizm.tcg", aciklama: "Pokémon TCG • kart, slab ve kapalı ürün", iletisim: "Instagram & TikTok @hugolizm.tcg" };
+const mList = () => (veri.magazalar && veri.magazalar.length ? veri.magazalar : [ANA]);
+const mAktif = () => mList().find(m => m.id === mag) || mList()[0];
+const logo = m => m.id === "ana" ? '<img src="icons/logo.png" alt="">' : `<div class="v-harf">${esc((m.ad || "?").trim().charAt(0).toLocaleUpperCase("tr"))}</div>`;
 const tlOf = x => x.para === "USD" ? x.fiyat * veri.kur : x.fiyat;
 function fiyat(x) {
   const usd = x.para === "USD" ? x.fiyat : x.fiyat / veri.kur;
   return `<span class="v-usd">${x.para === "USD" ? "" : "≈ "}${usdKisa(usd)}</span><span class="v-tl">${x.para === "USD" ? "≈ " : ""}${tl0.format(tlOf(x))}</span>`;
 }
 function ciz() {
-  const tum = veri.urunler || [], tipler = ["kart", "slab", "sealed"].filter(t => tum.some(x => x.tip === t && x.durum !== "satildi"));
+  const mg = mAktif(), tum = (veri.urunler || []).filter(x => (x.magaza || "ana") === mg.id), tipler = ["kart", "slab", "sealed"].filter(t => tum.some(x => x.tip === t && x.durum !== "satildi"));
   if (tip !== "hepsi" && !tipler.includes(tip)) tip = "hepsi";
   const sr = { yeni: (a, b) => (b.olusturma || "").localeCompare(a.olusturma || ""), pahali: (a, b) => tlOf(b) - tlOf(a), ucuz: (a, b) => tlOf(a) - tlOf(b) }[sira];
   const l = tum.filter(x => tip === "hepsi" || x.tip === tip).sort((a, b) => (a.durum === "satildi") - (b.durum === "satildi") || sr(a, b));
-  $("#sayfa").innerHTML = `<div class="v-bas"><img src="icons/logo.png" alt=""><div><b>hugolizm.tcg</b><span>Pokémon TCG • kart, slab ve kapalı ürün</span></div></div>
+  document.title = mg.ad + " • Vitrin";
+  $("#sayfa").innerHTML = `${!tekMagaza && mList().length > 1 ? `<div class="v-magazalar"><span>Mağazalar</span><div class="chip-sira">${mList().map(m => `<button class="chip ${m.id === mg.id ? "aktif" : ""}" data-vm="${esc(m.id)}">${esc(m.ad)}</button>`).join("")}</div></div>` : ""}<div class="v-bas">${logo(mg)}<div><b>${esc(mg.ad)}</b><span>${esc(mg.aciklama || "")}</span></div></div>
     ${tipler.length > 1 ? `<div class="chip-sira v-chipler"><button class="chip ${tip === "hepsi" ? "aktif" : ""}" data-vf="hepsi">Hepsi</button>${tipler.map(t => `<button class="chip ${tip === t ? "aktif" : ""}" data-vf="${t}">${{ kart: "🃏 Kartlar", slab: "🏆 Slablar", sealed: "📦 Kapalı ürünler" }[t]}</button>`).join("")}</div>` : ""}
     ${l.length ? `<label class="sira-kutu v-sira"><span>↕ Sırala</span><select id="sira"><option value="yeni" ${sira === "yeni" ? "selected" : ""}>Yeni eklenenler</option><option value="pahali" ${sira === "pahali" ? "selected" : ""}>Fiyat: yüksekten düşüğe</option><option value="ucuz" ${sira === "ucuz" ? "selected" : ""}>Fiyat: düşükten yükseğe</option></select></label>` : ""}
     <div class="v-grid">${l.map(x => `<button class="v-urun ${esc(x.tip)} ${esc(x.durum)}" data-ac="${esc(x.id)}"><div class="v-gorsel">${x.gorsel}${x.durum !== "satista" ? `<span class="v-serit">${DURUM[x.durum] || ""}</span>` : ""}</div>
       <div class="v-bilgi"><b>${esc(kisa(x.ad))}</b><span>${esc(x.set)}</span>${x.not ? `<em>${esc(x.not)}</em>` : ""}<div class="v-fiyat">${x.durum === "satildi" ? "Satıldı" : fiyat(x)}</div></div></button>`).join("")
       || `<div class="v-bos">${veri.kapali ? "Bu vitrin şu an kapalı." : "Vitrin şu an boş.<br>Yakında yeni ürünler!"}</div>`}</div>
-    <p class="v-alt">Fiyat ve bilgi için yaz • Instagram & TikTok <b>@hugolizm.tcg</b><br><span style="font-size:11px">Son güncelleme: ${new Date(veri.zaman).toLocaleString("tr-TR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })} • TL karşılığı o günün kuruyla</span></p>`;
+    <p class="v-alt">Fiyat ve bilgi için yaz${mg.iletisim ? ` • <b>${esc(mg.iletisim)}</b>` : ""}<br><span style="font-size:11px">Son güncelleme: ${new Date(veri.zaman).toLocaleString("tr-TR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })} • TL karşılığı o günün kuruyla</span></p>`;
 }
 function ac(id) {
   const x = veri.urunler.find(y => y.id === id); if (!x) return;
@@ -53,6 +58,7 @@ function ac(id) {
 }
 document.addEventListener("click", e => {
   if (e.target.id === "perde") return $("#perde").classList.add("gizli");
+  const m = e.target.closest("[data-vm]"); if (m) { mag = m.dataset.vm; tip = "hepsi"; ciz(); return window.scrollTo(0, 0); }
   const f = e.target.closest("[data-vf]"); if (f) { tip = f.dataset.vf; return ciz(); }
   const a = e.target.closest("[data-ac]"); if (a) ac(a.dataset.ac);
 });
@@ -66,7 +72,10 @@ document.addEventListener("change", e => { if (e.target.id === "sira") { sira = 
     if (!r.ok) throw new Error("Vitrin okunamadı");
     const j = await r.json();
     if (!j.length) throw new Error("Vitrin bulunamadı");
-    veri = j[0].veri; ciz();
+    veri = j[0].veri;
+    const qm = q.get("m");
+    if (qm) { if (!mList().some(x => x.id === qm)) throw new Error("Bu mağaza bulunamadı"); mag = qm; tekMagaza = true; }
+    ciz();
   } catch (e) {
     $("#sayfa").innerHTML = `<div class="v-bas"><img src="icons/logo.png" alt=""><div><b>hugolizm.tcg</b><span>Vitrin</span></div></div><div class="v-bos">${esc(e.message)}</div>`;
   }

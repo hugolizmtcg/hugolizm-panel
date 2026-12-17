@@ -616,7 +616,7 @@ async function guncellemeyiZorla() {
   try { const r = await navigator.serviceWorker?.getRegistrations(); for (const x of r || []) await x.unregister(); for (const k of await caches.keys()) if (k !== "hugolizm-resim") await caches.delete(k); } catch {}
   location.reload();
 }
-const SURUM = "v27 • 17 Aralık 2026";
+const SURUM = "v28 • 17 Aralık 2026";
 
 // ---------- ekleme akışı
 $("#fab").addEventListener("click", () => ekleAc());
@@ -853,6 +853,19 @@ const vFiltre = { tip: "hepsi", sira: "yeni" };
 const tl0 = new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 0 });
 const pinHash = async p => { const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("hugolizm-vitrin:" + p)); return [...new Uint8Array(h)].map(x => x.toString(16).padStart(2, "0")).join(""); };
 const vitrinler = () => V.veri().vitrin || [];
+// mağazalar: "ana" = hugolizm.tcg; diğerlerini Emre ekler. Her ürün x.magaza ile bir mağazaya bağlı (yoksa ana)
+const ANA_MAGAZA = { id: "ana", ad: "hugolizm.tcg", aciklama: "Pokémon TCG • kart, slab ve kapalı ürün", iletisim: "Instagram & TikTok @hugolizm.tcg" };
+let vMagaza = localStorage.getItem("hugolizm-vitrin-magaza") || "ana";
+const magazalar = () => V.veri().magazalar || [];
+const tumMagazalar = () => [ANA_MAGAZA, ...magazalar()];
+const mAktif = () => { const m = tumMagazalar().find(x => x.id === vMagaza); if (!m) vMagaza = "ana"; return m || ANA_MAGAZA; };
+const mSec = id => { vMagaza = id; localStorage.setItem("hugolizm-vitrin-magaza", id); };
+const mUrunler = (id = vMagaza) => vitrinler().filter(x => (x.magaza || "ana") === id);
+const mLogo = m => m.id === "ana" ? `<img src="icons/logo.png" alt="">` : `<div class="v-harf">${esc((m.ad || "?").trim().charAt(0).toLocaleUpperCase("tr"))}</div>`;
+function magazaSerit(yonet) {
+  if (!magazalar().length && !yonet) return "";
+  return `<div class="v-magazalar"><span>${yonet ? "Mağazalarım" : "Mağazalar"}</span><div class="chip-sira">${tumMagazalar().map(m => `<button class="chip ${m.id === vMagaza ? "aktif" : ""}" data-vm="${esc(m.id)}">${esc(m.ad)}${yonet ? ` <small>${mUrunler(m.id).filter(x => x.durum !== "satildi").length}</small>` : ""}</button>`).join("")}${yonet ? `<button class="chip v-m-ekle" data-v-mekle>＋ Mağaza ekle</button>` : ""}</div></div>`;
+}
 const vTL = x => (x.para === "USD" ? x.fiyat * guncelKur() : Number(x.fiyat) || 0);
 // toplam: üstteki ₺/$ seçimine göre
 const vToplam = l => { const tl = l.reduce((t, x) => t + vTL(x), 0); return MOD === "USD" ? fUSD(tl / guncelKur()) : tl0.format(tl); };
@@ -870,17 +883,17 @@ function vGorsel(x, buyuk = false) {
 
 // müşterinin gördüğü sayfa
 function vitrinSayfa() {
-  const tum = vitrinler(), tipler = ["kart", "slab", "sealed"].filter(t => tum.some(x => x.tip === t && x.durum !== "satildi"));
+  const mg = mAktif(), tum = mUrunler(), tipler = ["kart", "slab", "sealed"].filter(t => tum.some(x => x.tip === t && x.durum !== "satildi"));
   if (vFiltre.tip !== "hepsi" && !tipler.includes(vFiltre.tip)) vFiltre.tip = "hepsi";
   const sr = { yeni: (a, b) => (b.olusturma || "").localeCompare(a.olusturma || ""), pahali: (a, b) => vTL(b) - vTL(a), ucuz: (a, b) => vTL(a) - vTL(b) }[vFiltre.sira];
   const l = tum.filter(x => vFiltre.tip === "hepsi" || x.tip === vFiltre.tip).sort((a, b) => (a.durum === "satildi") - (b.durum === "satildi") || sr(a, b));
-  return `<div class="v-bas"><img src="icons/logo.png" alt=""><div><b>hugolizm.tcg</b><span>Pokémon TCG • kart, slab ve kapalı ürün</span></div></div>
+  return `${magazaSerit(false)}<div class="v-bas">${mLogo(mg)}<div><b>${esc(mg.ad)}</b><span>${esc(mg.aciklama || "")}</span></div></div>
     ${tipler.length > 1 ? `<div class="chip-sira v-chipler"><button class="chip ${vFiltre.tip === "hepsi" ? "aktif" : ""}" data-vf="hepsi">Hepsi</button>${tipler.map(t => `<button class="chip ${vFiltre.tip === t ? "aktif" : ""}" data-vf="${t}">${{ kart: "🃏 Kartlar", slab: "🏆 Slablar", sealed: "📦 Kapalı ürünler" }[t]}</button>`).join("")}</div>` : ""}
     ${l.length ? `<label class="sira-kutu v-sira"><span>↕ Sırala</span><select data-v-sira><option value="yeni" ${vFiltre.sira === "yeni" ? "selected" : ""}>Yeni eklenenler</option><option value="pahali" ${vFiltre.sira === "pahali" ? "selected" : ""}>Fiyat: yüksekten düşüğe</option><option value="ucuz" ${vFiltre.sira === "ucuz" ? "selected" : ""}>Fiyat: düşükten yükseğe</option></select></label>` : ""}
     <div class="v-grid">${l.map(x => `<button class="v-urun ${x.tip} ${x.durum}" data-v-ac="${x.id}"><div class="v-gorsel">${vGorsel(x)}${x.durum !== "satista" ? `<span class="v-serit">${V_DURUM[x.durum]}</span>` : ""}</div>
       <div class="v-bilgi"><b>${esc(kartAdKisa(x.ad || ""))}</b><span>${esc(x.set || "")}</span>${x.not ? `<em>${esc(x.not)}</em>` : ""}<div class="v-fiyat">${x.durum === "satildi" ? "Satıldı" : vFiyat(x)}</div></div></button>`).join("")
       || `<div class="v-bos">Vitrin şu an boş.<br>Yakında yeni ürünler!</div>`}</div>
-    <p class="v-alt">Fiyat ve bilgi için sorabilirsin • Instagram & TikTok <b>@hugolizm.tcg</b></p>
+    <p class="v-alt">Fiyat ve bilgi için sorabilirsin${mg.iletisim ? ` • <b>${esc(mg.iletisim)}</b>` : ""}</p>
     <button class="v-kilit" data-v-kilit aria-label="Kilidi aç">🔒</button>`;
 }
 function vitrinUrunAc(id) {
@@ -893,13 +906,13 @@ function vitrinUrunAc(id) {
 
 // sahibin düzenlediği sayfa
 function vitrinYonetSayfa() {
-  const l = [...vitrinler()].sort((a, b) => (a.durum === "satildi") - (b.durum === "satildi") || (b.olusturma || "").localeCompare(a.olusturma || ""));
+  const mg = mAktif(), l = [...mUrunler()].sort((a, b) => (a.durum === "satildi") - (b.durum === "satildi") || (b.olusturma || "").localeCompare(a.olusturma || ""));
   const sat = l.filter(x => x.durum !== "satildi"), rez = l.filter(x => x.durum === "rezerve").length, satildi = l.length - sat.length;
-  return `<div class="v-bas v-yonet-bas"><img src="icons/logo.png" alt=""><div><b>Vitrinim</b><span>Müşteriler bu ürünleri ve senin fiyatlarını görür</span></div></div>
+  return `${magazaSerit(true)}<div class="v-bas v-yonet-bas">${mLogo(mg)}<div><b>${mg.id === "ana" ? "Vitrinim" : esc(mg.ad)}</b><span>${mg.id === "ana" ? "Müşteriler bu ürünleri ve senin fiyatlarını görür" : "Eklediğin mağaza • ürünleri ve fiyatları sen girersin"}</span></div>${mg.id !== "ana" ? `<button class="v-m-duz" data-v-mduz="${esc(mg.id)}" aria-label="Mağazayı düzenle">✎</button>` : ""}</div>
     <div class="v-ozet"><div><span>Satışta</span><b>${sat.length - rez}</b></div><div><span>Rezerve</span><b>${rez}</b></div><div><span>Satıldı</span><b>${satildi}</b></div><div class="genis"><span>Vitrin toplamı</span><b class="yesil">${vToplam(sat)}</b></div></div>
     <button class="btn ana tam v-ac-btn" data-v-kilitle>🔒 Vitrini aç • müşteri görünümü</button>
     <div class="btn-sira"><button class="btn" data-v-koleksiyon>＋ Koleksiyonumdan</button><button class="btn" data-v-katalog>＋ Katalogdan</button></div>
-    <button class="btn tam" data-v-paylas style="margin-top:8px">🔗 Vitrin linkini paylaş${V.veri().ayar.vitrinYayin ? " • yayında" : ""}</button>
+    <button class="btn tam" data-v-paylas style="margin-top:8px">🔗 ${mg.id === "ana" ? "Vitrin linkini paylaş" : esc(mg.ad) + " linkini paylaş"}${V.veri().ayar.vitrinYayin ? " • yayında" : ""}</button>
     ${l.length ? `<p class="ipucu" style="margin:14px 2px 10px">Ürüne dokun → fiyatı, notu ya da durumu değiştir.</p>
     <div class="v-grid">${l.map(x => `<button class="v-urun v-yonet ${x.tip} ${x.durum}" data-v-duzenle="${x.id}"><div class="v-gorsel">${vGorsel(x)}<span class="v-durum-rozet ${x.durum}">${V_DURUM[x.durum]}</span><span class="v-kalem">✎</span></div>
       <div class="v-bilgi"><b>${esc(kartAdKisa(x.ad || ""))}</b><span>${V_TIP[x.tip]}${x.tip === "slab" && x.slab ? " • " + esc(slabAd(x)) : ""}</span>${x.not ? `<em>${esc(x.not)}</em>` : ""}<div class="v-fiyat">${vFiyat(x)}</div></div></button>`).join("")}</div>`
@@ -958,7 +971,7 @@ function kilitEkrani() {
 }
 // vitrine ekle / düzenle formu
 function vitrineKoy(tip, id) {
-  const var_ = vitrinler().find(x => x.kayitId === id && x.durum !== "satildi");
+  const var_ = mUrunler().find(x => x.kayitId === id && x.durum !== "satildi");
   if (var_) return vitrinForm(var_.id);
   if (tip === "kart") {
     const k = V.veri().kartlar.find(x => x.id === id), u = K.urun(k.urunId), sl = slabMi(k);
@@ -969,7 +982,7 @@ function vitrineKoy(tip, id) {
   vitrinForm(null, { kayitId: s.id, urunId: s.urunId, tip: "sealed", ad: u?.ad || s.ad, set: u?.set || s.set, foto: s.foto || null, oneriUSD: s.elleDeger != null && s.elleDeger !== "" ? Number(s.elleDeger) : u?.piyasa });
 }
 function vitrinForm(id, yeni) {
-  const x = id ? vitrinler().find(y => y.id === id) : { para: "TRY", durum: "satista", not: "", fiyat: "", ...yeni };
+  const x = id ? vitrinler().find(y => y.id === id) : { para: "TRY", durum: "satista", not: "", fiyat: "", magaza: vMagaza, ...yeni };
   const oneri = x.oneriUSD ?? (x.tip !== "slab" ? K.urun(x.urunId)?.piyasa : null);
   const oneriTL = oneri ? Math.round(oneri * guncelKur() / 50) * 50 : null;
   const slabSec = x.tip === "slab" && !x.kayitId;
@@ -982,6 +995,7 @@ function vitrinForm(id, yeni) {
     <div class="ipucu" id="v-carpan-not"></div>` : ""}
     ${x.tip === "slab" && x.urunId ? gradedButon(x.urunId, x.slab, "v") : ""}
     <label>Not (müşteri görür)</label><input id="v-not" value="${esc(x.not || "")}" placeholder="örn. NM, pazarlık payı var, kutusu açılmamış">
+    ${magazalar().length ? `<label>Mağaza</label><select id="v-magaza">${tumMagazalar().map(m => `<option value="${esc(m.id)}" ${(x.magaza || "ana") === m.id ? "selected" : ""}>${esc(m.ad)}</option>`).join("")}</select>` : ""}
     <label>Durum</label><div class="para-sec" id="v-durum">${Object.entries(V_DURUM).map(([k, a]) => `<button type="button" data-d="${k}" class="${x.durum === k ? "aktif" : ""}">${a}</button>`).join("")}</div>
     <button class="btn ana tam" id="v-kaydet">${id ? "Kaydet" : "Vitrine koy"}</button>
     ${id ? `<button class="btn tehlike tam" id="v-sil">Vitrinden kaldır</button>` : ""}`, kok => {
@@ -1002,7 +1016,7 @@ function vitrinForm(id, yeni) {
     $("#v-oneri", kok)?.addEventListener("click", () => { $("#v-fiyat", kok).value = oneriTL; kok.querySelector('.para-sec[data-para="vitrin"] [data-p="TRY"]')?.click(); });
     $("#v-kaydet", kok).addEventListener("click", () => {
       const f = sayi($("#v-fiyat", kok).value); if (f == null || isNaN(f) || f <= 0) return bildir("Satış fiyatını yaz");
-      const d = { fiyat: f, para: paraOku(kok, "vitrin"), not: $("#v-not", kok).value.trim(), durum };
+      const d = { fiyat: f, para: paraOku(kok, "vitrin"), not: $("#v-not", kok).value.trim(), durum, magaza: $("#v-magaza", kok)?.value || x.magaza || "ana" };
       if (slabSec) d.slab = { sirket: $("#v-sirket", kok).value, not: $("#v-not-g", kok).value, sertNo: "" };
       if (id) V.vitrinGuncelle(id, d); else { const { oneriUSD, ...temiz } = x; V.vitrinEkle({ ...temiz, ...d }); }
       sheetKapat(); if (aktifSayfa !== "vitrinYonet") aktifSayfa = "vitrinYonet"; ciz(); bildir(id ? "Güncellendi" : "Vitrine kondu ✓");
@@ -1013,7 +1027,7 @@ function vitrinForm(id, yeni) {
 // vitrine koleksiyondan ekleme: tür, portföy (dosya/binder), konum, dil, sıralama ve arama ile daralt
 const ksF = { tip: "kart", pf: "hepsi", konum: "hepsi", dil: "hepsi", sira: "deger", gizle: false, q: "" };
 function koleksiyondanSec() {
-  const vit = new Set(vitrinler().filter(x => x.durum !== "satildi").map(x => x.kayitId));
+  const vit = new Set(mUrunler().filter(x => x.durum !== "satildi").map(x => x.kayitId));
   const hepsi = [...V.veri().kartlar.filter(k => k.durum !== "satildi").map(k => ({ tip: slabMi(k) ? "slab" : "kart", k, deger: kartHesap(k).piyasaUSD })),
     ...V.veri().sealed.filter(s => sealedHesap(s).kalan > 0).map(s => ({ tip: "sealed", k: s, deger: sealedHesap(s).piyasaUSD }))];
   const say = t => hepsi.filter(o => o.tip === t).length;
@@ -1053,10 +1067,11 @@ function koleksiyondanSec() {
 }
 // vitrin sayfalarındaki tıklamalar; işlendiyse true
 function vitrinTikla(e) {
-  const t = e.target.closest("[data-vf],[data-v-ac],[data-v-kilit],[data-v-kilitle],[data-v-koleksiyon],[data-v-katalog],[data-v-duzenle],[data-v-yonet],[data-v-pin],[data-v-paylas]");
+  const t = e.target.closest("[data-vf],[data-vm],[data-v-ac],[data-v-kilit],[data-v-kilitle],[data-v-koleksiyon],[data-v-katalog],[data-v-duzenle],[data-v-yonet],[data-v-pin],[data-v-paylas],[data-v-mekle],[data-v-mduz]");
   if (!t) return false;
   const d = t.dataset;
   if (d.vf) { vFiltre.tip = d.vf; ciz(); }
+  else if (d.vm) { mSec(d.vm); vFiltre.tip = "hepsi"; ciz(); window.scrollTo(0, 0); }
   else if (d.vAc) vitrinUrunAc(d.vAc);
   else if ("vKilit" in d) kilitEkrani();
   else if (vitrinKilit) return true; // kilitliyken başka hiçbir şey çalışmaz
@@ -1067,6 +1082,8 @@ function vitrinTikla(e) {
   else if ("vYonet" in d) { aktifSayfa = "vitrinYonet"; ciz(); window.scrollTo(0, 0); }
   else if ("vPin" in d) pinBelirle();
   else if ("vPaylas" in d) vitrinPaylas();
+  else if ("vMekle" in d) magazaForm();
+  else if (d.vMduz) magazaForm(d.vMduz);
   return true;
 }
 document.addEventListener("change", e => { if (e.target.matches("[data-v-sira]")) { vFiltre.sira = e.target.value; ciz(); } });
@@ -1075,7 +1092,8 @@ document.addEventListener("change", e => { if (e.target.matches("[data-v-sira]")
 
 // ---------- VİTRİN LİNKİ: vitrin ürünleri buluta herkese açık anlık görüntü olarak yazılır
 function vitrinAnlik() {
-  return { kur: guncelKur(), zaman: new Date().toISOString(), urunler: vitrinler().map(x => ({ id: x.id, tip: x.tip, ad: x.ad || "", set: x.set || "", not: x.not || "", fiyat: Number(x.fiyat) || 0, para: x.para, durum: x.durum,
+  return { kur: guncelKur(), zaman: new Date().toISOString(), magazalar: tumMagazalar().map(m => ({ id: m.id, ad: m.ad || "", aciklama: m.aciklama || "", iletisim: m.iletisim || "" })),
+    urunler: vitrinler().map(x => ({ id: x.id, magaza: x.magaza || "ana", tip: x.tip, ad: x.ad || "", set: x.set || "", not: x.not || "", fiyat: Number(x.fiyat) || 0, para: x.para, durum: x.durum,
     olusturma: x.olusturma || "", slabAd: x.tip === "slab" && x.slab ? slabAd(x) : "", gorsel: vGorsel(x), gorselBuyuk: vGorsel(x, true) })) };
 }
 let yayinZaman = null, sonYayin = "";
@@ -1083,16 +1101,16 @@ function vitrinYayinla(hemen = false) {
   if (!V.veri()?.ayar?.vitrinYayin || !B.bulutDurum().bagli) return Promise.resolve(false);
   clearTimeout(yayinZaman);
   return new Promise((ok, hata) => { yayinZaman = setTimeout(async () => {
-    const a = vitrinAnlik(), imza = JSON.stringify(a.urunler) + Math.round(a.kur);
+    const a = vitrinAnlik(), imza = JSON.stringify([a.urunler, a.magazalar]) + Math.round(a.kur);
     if (!hemen && imza === sonYayin) return ok(false);
     try { await B.vitrinYaz(a); sonYayin = imza; ok(true); } catch (e) { hata(e); }
   }, hemen ? 0 : 2000); });
 }
-function vitrinLinki() {
+function vitrinLinki(mid = "ana") {
   const a = B.bulutAyar(), u = B.kullaniciId(); if (!a.url || !u) return null;
   let h; try { h = new URL(a.url).hostname; } catch { return null; }
   const p = /\.supabase\.co$/.test(h) ? `p=${h.split(".")[0]}` : `s=${encodeURIComponent(a.url)}`;
-  return `${location.origin}${location.pathname.replace(/[^/]*$/, "")}v.html#${p}&k=${encodeURIComponent(a.anahtar)}&u=${u}`;
+  return `${location.origin}${location.pathname.replace(/[^/]*$/, "")}v.html#${p}&k=${encodeURIComponent(a.anahtar)}&u=${u}${mid !== "ana" ? `&m=${encodeURIComponent(mid)}` : ""}`;
 }
 async function vitrinPaylas() {
   if (!B.bulutDurum().bagli) return sheetAc(`<h3>🔗 Vitrin linki</h3><p class="ipucu" style="margin-top:0">Link için uygulamada buluta giriş yapmış olman gerekiyor (Ayarlar > Bulut senkronu).</p>`);
@@ -1104,19 +1122,45 @@ async function vitrinPaylas() {
     if (ilk) V.ayarGuncelle({ vitrinYayin: false });
     return sheetAc(`<h3>🔗 Vitrin linki</h3>${e.message === "TABLO_YOK" ? `<p class="ipucu" style="margin-top:0">Bir kerelik kurulum gerekiyor: Supabase'de SQL Editor'ü aç, masaüstündeki <b>hugolizm-vitrin-link.sql</b> dosyasının içini yapıştırıp Run de. Sonra buraya geri gel.</p>` : `<p class="ipucu" style="margin-top:0;color:#ff8a80">${esc(e.message)}</p>`}`);
   }
-  const link = vitrinLinki();
-  sheetAc(`<h3>🔗 Vitrin linkin hazır</h3>
-    <p class="ipucu" style="margin-top:0">Bu linki açan herkes sadece vitrindeki ürünleri ve senin fiyatlarını görür; koleksiyonun, alış fiyatların ve diğer her şey gizli kalır. Vitrine eklediğin, fiyatını değiştirdiğin ya da sattığın her şey linke birkaç saniyede yansır.</p>
+  const mg = mAktif(), link = vitrinLinki(mg.id);
+  sheetAc(`<h3>🔗 ${mg.id === "ana" ? "Vitrin linkin hazır" : esc(mg.ad) + " linki hazır"}</h3>
+    <p class="ipucu" style="margin-top:0">${mg.id === "ana" ? `Bu linki açan herkes sadece vitrindeki ürünleri ve senin fiyatlarını görür; koleksiyonun, alış fiyatların ve diğer her şey gizli kalır.${magazalar().length ? " Eklediğin diğer mağazalar da üstte liste olarak görünür, dokununca o mağazanın vitrini açılır." : ""}` : `Bu link sadece <b>${esc(mg.ad)}</b> vitrinini gösterir (diğer mağazalar görünmez). Bu mağazaya verebilirsin, kendi müşterileriyle paylaşsın.`} Vitrine eklediğin, fiyatını değiştirdiğin ya da sattığın her şey linke birkaç saniyede yansır.</p>
     <textarea id="vl-link" rows="3" readonly style="font-size:12px">${esc(link)}</textarea>
     <div class="btn-sira"><button class="btn ana" id="vl-kopya">📋 Kopyala</button>${navigator.share ? `<button class="btn" id="vl-paylas">↗ Paylaş</button>` : ""}<a class="btn" href="${esc(link)}" target="_blank" rel="noopener">👁 Aç</a></div>
     <button class="btn tehlike tam" id="vl-kapat" style="margin-top:14px">Linki yayından kaldır</button>`, kok => {
     $("#vl-kopya", kok).addEventListener("click", async () => { try { await navigator.clipboard.writeText(link); } catch { $("#vl-link", kok).select(); document.execCommand("copy"); } bildir("Link kopyalandı ✓"); });
-    $("#vl-paylas", kok)?.addEventListener("click", () => navigator.share({ title: "hugolizm.tcg vitrin", text: "hugolizm.tcg satıştaki ürünler", url: link }).catch(() => { }));
+    $("#vl-paylas", kok)?.addEventListener("click", () => navigator.share({ title: mg.ad + " vitrin", text: mg.ad + " satıştaki ürünler", url: link }).catch(() => { }));
     $("#vl-kapat", kok).addEventListener("click", async () => {
       if (!confirm("Vitrin linki kapatılsın mı? Linki açanlar boş vitrin görür.")) return;
       V.ayarGuncelle({ vitrinYayin: false });
       try { await B.vitrinYaz({ kur: guncelKur(), zaman: new Date().toISOString(), kapali: true, urunler: [] }); } catch { }
       sheetKapat(); bildir("Vitrin linki kapatıldı");
+    });
+  });
+}
+
+// mağaza ekle / düzenle
+function magazaForm(id) {
+  const m = id ? magazalar().find(x => x.id === id) : { ad: "", aciklama: "", iletisim: "" }; if (!m) return;
+  const n = id ? mUrunler(id).length : 0;
+  sheetAc(`<h3>${id ? "Mağazayı düzenle" : "＋ Yeni mağaza"}</h3>
+    <p class="ipucu" style="margin-top:0">Her mağazanın kendi vitrini ve kendi paylaşılabilir linki olur. Ürünlerini ve fiyatlarını sen girersin; senin ana vitrin linkinde de mağazalar listesinde görünür.</p>
+    <label>Mağaza adı</label><input id="m-ad" value="${esc(m.ad)}" placeholder="örn. Kanto Kart Dükkanı" maxlength="40">
+    <label>Kısa açıklama</label><input id="m-aciklama" value="${esc(m.aciklama || "")}" placeholder="örn. Japon kartlar ve slablar" maxlength="80">
+    <label>İletişim (müşteri görür)</label><input id="m-iletisim" value="${esc(m.iletisim || "")}" placeholder="örn. Instagram @magaza • 05xx..." maxlength="80">
+    <button class="btn ana tam" id="m-kaydet">${id ? "Kaydet" : "Mağazayı ekle"}</button>
+    ${id ? `<button class="btn tehlike tam" id="m-sil">Mağazayı sil${n ? ` (${n} ürünüyle)` : ""}</button>` : ""}`, kok => {
+    $("#m-ad", kok).focus();
+    $("#m-kaydet", kok).addEventListener("click", () => {
+      const d = { ad: $("#m-ad", kok).value.trim(), aciklama: $("#m-aciklama", kok).value.trim(), iletisim: $("#m-iletisim", kok).value.trim() };
+      if (!d.ad) return bildir("Mağaza adını yaz");
+      if (tumMagazalar().some(x => x.id !== id && x.ad.toLocaleLowerCase("tr") === d.ad.toLocaleLowerCase("tr"))) return bildir("Bu isimde bir mağaza zaten var");
+      if (id) V.magazaGuncelle(id, d); else mSec(V.magazaEkle(d).id);
+      sheetKapat(); aktifSayfa = "vitrinYonet"; ciz(); window.scrollTo(0, 0); bildir(id ? "Mağaza güncellendi" : "Mağaza eklendi ✓ Şimdi ürünlerini ekle");
+    });
+    $("#m-sil", kok)?.addEventListener("click", () => {
+      if (!confirm(`"${m.ad}" mağazası${n ? ` ve vitrinindeki ${n} ürün` : ""} silinsin mi? Bu mağazanın linki de çalışmaz olur.`)) return;
+      V.magazaSil(id); mSec("ana"); sheetKapat(); ciz(); bildir("Mağaza silindi");
     });
   });
 }
