@@ -444,3 +444,37 @@ table.degisim td:first-child { font-weight: 800; }
   .ust-yazi b { font-size: 20px; }
   .ust-kur:not(:empty) { display: flex; align-items: center; position: absolute; left: 16px; bottom: 10px; height: 40px; padding: 0 14px; background: var(--kart2); border: 1px solid var(--cizgi); border-radius: 12px; font-size: 15px; font-weight: 700; white-space: nowrap; }
 }
+
+/* v36 vitrin sepeti */
+.v-sepet-ekle { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; font-weight: 800; background: rgba(0,0,0,.65); border: 1px solid rgba(255,255,255,.35); color: #fff; backdrop-filter: blur(4px); }
+.v-sepet-ekle.var { background: var(--yesil); border-color: var(--yesil); color: #000; font-size: 18px; }
+.sepet-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 14px); z-index: 8; width: min(520px, calc(100% - 28px)); display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 14px 18px; border-radius: 16px; border: 0; background: #fff; color: #000; font-size: 16px; font-weight: 700; box-shadow: 0 10px 30px rgba(0,0,0,.6); }
+.sepet-bar.gizli { display: none; }
+.sepet-bar b { color: #000; }
+body.vitrin-modu:has(.sepet-bar:not(.gizli)) { padding-bottom: 90px; }
+.sepet-bas { margin: 6px 0 12px; display: flex; align-items: baseline; gap: 8px; }
+.sepet-bas span { font-size: 13px; color: var(--soluk); font-weight: 400; }
+.sepet-liste { display: flex; flex-direction: column; gap: 8px; max-height: 40vh; overflow: auto; }
+.sepet-satir { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 12px; background: var(--kart2); border: 1px solid var(--cizgi); }
+.sepet-g { width: 44px; height: 60px; flex: none; display: grid; place-items: center; overflow: hidden; }
+.sepet-g img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 4px; }
+.sepet-g .v-slab { width: 100%; }
+.sepet-b { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.sepet-b b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sepet-b span { font-size: 12px; color: var(--soluk); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sepet-b em { font-style: normal; font-weight: 800; color: var(--yesil); font-size: 14px; margin-top: 2px; }
+.sepet-sil { width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--cizgi); background: transparent; color: var(--soluk); flex: none; }
+.sepet-toplam { display: flex; align-items: baseline; gap: 10px; margin: 14px 2px 6px; }
+.sepet-toplam span { flex: 1; color: var(--soluk); }
+.sepet-toplam b { font-size: 24px; color: var(--yesil); }
+.sepet-toplam small { color: var(--soluk); }
+.sepet-lbl { display: block; font-size: 12px; color: var(--soluk); margin: 10px 0 4px; text-transform: uppercase; letter-spacing: .5px; }
+.sepet-ipucu { font-size: 12.5px; color: var(--soluk); margin: 12px 0 8px; line-height: 1.4; }
+.sepet-kanal { display: flex; flex-direction: column; gap: 8px; }
+.sepet-kanal .btn, .sk-wa { width: 100%; }
+.sk-wa { background: var(--yesil) !important; color: #000 !important; border-color: var(--yesil) !important; font-weight: 800; }
+.sk-ig { background: #fff !important; color: #000 !important; font-weight: 800; }
+.sepet-uyari { font-size: 13px; color: var(--yesil); margin-top: 8px; min-height: 1em; }
+.sepet-bosalt { display: block; margin: 10px auto 0; background: none; border: 0; color: var(--soluk); text-decoration: underline; font-size: 13px; }
+.v-detay-sepet { margin-top: 14px; }
+.m-siparis { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--cizgi); }

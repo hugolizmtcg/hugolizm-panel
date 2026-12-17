@@ -621,7 +621,7 @@ async function guncellemeyiZorla() {
   try { const r = await navigator.serviceWorker?.getRegistrations(); for (const x of r || []) await x.unregister(); for (const k of await caches.keys()) if (k !== "hugolizm-resim") await caches.delete(k); } catch {}
   location.reload();
 }
-const SURUM = "v35 • 18 Aralık 2026";
+const SURUM = "v36 • 18 Aralık 2026";
 
 // ---------- ekleme akışı
 $("#fab").addEventListener("click", () => ekleAc());
@@ -862,7 +862,32 @@ const vitrinler = () => V.veri().vitrin || [];
 const ANA_MAGAZA = { id: "ana", ad: "hugolizm.tcg", aciklama: "Pokémon TCG • kart, slab ve kapalı ürün", iletisim: "Instagram & TikTok @hugolizm.tcg" };
 let vMagaza = localStorage.getItem("hugolizm-vitrin-magaza") || "ana";
 const magazalar = () => V.veri().magazalar || [];
-const tumMagazalar = () => [ANA_MAGAZA, ...magazalar()];
+const tumMagazalar = () => [{ ...ANA_MAGAZA, siparis: V.veri().ayar.anaSiparis || { ig: "hugolizm.tcg" } }, ...magazalar()];
+// Sepet siparişi kanalları (müşteri sepetteki ürünleri bunlardan biriyle gönderir)
+function siparisAlanlari(s = {}) {
+  return `<div class="m-siparis"><label>🛒 Sepet siparişleri nereye gelsin?</label>
+    <p class="ipucu" style="margin-top:2px">Müşteri vitrinde ürünleri sepete ekleyip "Sipariş ver" deyince, ürün listesi buradan seçtiği kanalla gelir. Boş bıraktığın kanal müşteriye görünmez.</p>
+    <label>WhatsApp numarası</label><input id="m-wa" value="${esc(s.wa ? "+" + s.wa : "")}" placeholder="örn. 0532 123 45 67" inputmode="tel" maxlength="20">
+    <label>Instagram kullanıcı adı</label><input id="m-ig" value="${esc(s.ig || "")}" placeholder="örn. hugolizm.tcg" autocapitalize="off" spellcheck="false" maxlength="40">
+    <label>E-posta</label><input id="m-eposta" type="email" value="${esc(s.eposta || "")}" placeholder="örn. magaza@gmail.com" autocapitalize="off" maxlength="80"></div>`;
+}
+function siparisOku(kok) {
+  let wa = $("#m-wa", kok).value.replace(/\D/g, ""); if (/^0\d{10}$/.test(wa)) wa = "90" + wa.slice(1); else if (/^5\d{9}$/.test(wa)) wa = "90" + wa;
+  const ig = $("#m-ig", kok).value.trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/^@/, "").replace(/\/.*$/, "");
+  const eposta = $("#m-eposta", kok).value.trim();
+  if (wa && !/^\d{10,15}$/.test(wa)) throw new Error("WhatsApp numarası hatalı görünüyor");
+  if (ig && !/^[A-Za-z0-9._]{1,30}$/.test(ig)) throw new Error("Instagram kullanıcı adı hatalı görünüyor");
+  if (eposta && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(eposta)) throw new Error("E-posta hatalı görünüyor");
+  return { ...(wa ? { wa } : {}), ...(ig ? { ig } : {}), ...(eposta ? { eposta } : {}) };
+}
+function anaSiparisForm() {
+  sheetAc(`<h3>hugolizm.tcg • sipariş ayarları</h3>${siparisAlanlari(tumMagazalar()[0].siparis)}<button class="btn ana tam" id="m-kaydet">Kaydet</button>`, kok => {
+    $("#m-kaydet", kok).addEventListener("click", () => {
+      let s; try { s = siparisOku(kok); } catch (e) { return bildir(e.message); }
+      V.ayarGuncelle({ anaSiparis: s }); sheetKapat(); ciz(); bildir("Sipariş ayarları kaydedildi");
+    });
+  });
+}
 const mAktif = () => { const m = tumMagazalar().find(x => x.id === vMagaza); if (!m) vMagaza = "ana"; return m || ANA_MAGAZA; };
 const mSec = id => { vMagaza = id; localStorage.setItem("hugolizm-vitrin-magaza", id); };
 const mUrunler = (id = vMagaza) => vitrinler().filter(x => (x.magaza || "ana") === id);
@@ -913,7 +938,7 @@ function vitrinUrunAc(id) {
 function vitrinYonetSayfa() {
   const mg = mAktif(), l = [...mUrunler()].sort((a, b) => (a.durum === "satildi") - (b.durum === "satildi") || (b.olusturma || "").localeCompare(a.olusturma || ""));
   const sat = l.filter(x => x.durum !== "satildi"), rez = l.filter(x => x.durum === "rezerve").length, satildi = l.length - sat.length;
-  return `<button class="v-geri" data-v-liste>‹ Mağazalar</button><div class="v-bas v-yonet-bas">${mLogo(mg)}<div><b>${mg.id === "ana" ? "Vitrinim" : esc(mg.ad)}</b><span>${mg.id === "ana" ? "Müşteriler bu ürünleri ve senin fiyatlarını görür" : "Eklediğin mağaza • ürünleri ve fiyatları sen girersin"}</span></div>${mg.id !== "ana" ? `<button class="v-m-duz" data-v-mduz="${esc(mg.id)}" aria-label="Mağazayı düzenle">✎</button>` : ""}</div>
+  return `<button class="v-geri" data-v-liste>‹ Mağazalar</button><div class="v-bas v-yonet-bas">${mLogo(mg)}<div><b>${mg.id === "ana" ? "Vitrinim" : esc(mg.ad)}</b><span>${mg.id === "ana" ? "Müşteriler bu ürünleri ve senin fiyatlarını görür" : "Eklediğin mağaza • ürünleri ve fiyatları sen girersin"}</span></div><button class="v-m-duz" data-v-mduz="${esc(mg.id)}" aria-label="${mg.id === "ana" ? "Sipariş ayarları" : "Mağazayı düzenle"}">✎</button></div>
     <div class="v-ozet"><div><span>Satışta</span><b>${sat.length - rez}</b></div><div><span>Rezerve</span><b>${rez}</b></div><div><span>Satıldı</span><b>${satildi}</b></div><div class="genis"><span>Vitrin toplamı</span><b class="yesil">${vToplam(sat)}</b></div></div>
     <button class="btn ana tam v-ac-btn" data-v-kilitle>🔒 Vitrini aç • müşteri görünümü</button>
     <div class="btn-sira"><button class="btn" data-v-koleksiyon>＋ Koleksiyonumdan</button><button class="btn" data-v-katalog>＋ Katalogdan</button></div>
@@ -1099,7 +1124,7 @@ document.addEventListener("change", e => { if (e.target.matches("[data-v-sira]")
 
 // ---------- VİTRİN LİNKİ: vitrin ürünleri buluta herkese açık anlık görüntü olarak yazılır
 function vitrinAnlik() {
-  return { kur: guncelKur(), zaman: new Date().toISOString(), magazalar: tumMagazalar().map(m => ({ id: m.id, kisa: mKisa(m) || "", ad: m.ad || "", aciklama: m.aciklama || "", iletisim: m.iletisim || "", ...(logoGecerli(m.logo) ? { logo: m.logo } : {}) })),
+  return { kur: guncelKur(), zaman: new Date().toISOString(), magazalar: tumMagazalar().map(m => ({ id: m.id, kisa: mKisa(m) || "", ad: m.ad || "", aciklama: m.aciklama || "", iletisim: m.iletisim || "", ...(logoGecerli(m.logo) ? { logo: m.logo } : {}), ...(m.siparis && Object.keys(m.siparis).length ? { siparis: m.siparis } : {}) })),
     urunler: vitrinler().map(x => ({ id: x.id, magaza: x.magaza || "ana", tip: x.tip, ad: x.ad || "", set: x.set || "", not: x.not || "", fiyat: Number(x.fiyat) || 0, para: x.para, durum: x.durum,
     olusturma: x.olusturma || "", slabAd: x.tip === "slab" && x.slab ? slabAd(x) : "", gorsel: vGorsel(x), gorselBuyuk: vGorsel(x, true) })) };
 }
@@ -1177,6 +1202,7 @@ function magazaListeSayfa() {
 
 // mağaza ekle / düzenle
 function magazaForm(id) {
+  if (id === "ana") return anaSiparisForm();
   const m = id ? magazalar().find(x => x.id === id) : { ad: "", aciklama: "", iletisim: "" }; if (!m) return;
   const n = id ? mUrunler(id).length : 0;
   sheetAc(`<h3>${id ? "Mağazayı düzenle" : "＋ Yeni mağaza"}</h3>
@@ -1187,6 +1213,7 @@ function magazaForm(id) {
     <p class="ipucu" style="margin-top:4px">Boş bırakırsan mağaza adından otomatik oluşur. Sadece küçük harf, rakam ve tire. Link paylaştıktan sonra değiştirirsen eski link çalışmaz.</p>
     <label>Kısa açıklama</label><input id="m-aciklama" value="${esc(m.aciklama || "")}" placeholder="örn. Japon kartlar ve slablar" maxlength="80">
     <label>İletişim (müşteri görür)</label><input id="m-iletisim" value="${esc(m.iletisim || "")}" placeholder="örn. Instagram @magaza • 05xx..." maxlength="80">
+    ${siparisAlanlari(m.siparis)}
     <button class="btn ana tam" id="m-kaydet">${id ? "Kaydet" : "Mağazayı ekle"}</button>
     ${id ? `<button class="btn tehlike tam" id="m-sil">Mağazayı sil${n ? ` (${n} ürünüyle)` : ""}</button>` : ""}`, kok => {
     $("#m-ad", kok).focus();
@@ -1198,6 +1225,7 @@ function magazaForm(id) {
     $("#m-kaydet", kok).addEventListener("click", () => {
       const d = { ad: $("#m-ad", kok).value.trim(), aciklama: $("#m-aciklama", kok).value.trim(), iletisim: $("#m-iletisim", kok).value.trim(), logo };
       if (!d.ad) return bildir("Mağaza adını yaz");
+      try { d.siparis = siparisOku(kok); } catch (e) { return bildir(e.message); }
       const kg = slugYap($("#m-kisa", kok).value);
       if ($("#m-kisa", kok).value.trim() && kg.length < 2) return bildir("Link adı en az 2 harf olmalı");
       if (kg && (kg === ANA_KISA || magazalar().some(x => x.id !== id && x.kisa === kg))) return bildir("Bu link adı başka bir mağazada kullanılıyor");

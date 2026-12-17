@@ -15,6 +15,7 @@
 </head>
 <body class="vitrin-modu">
 <main id="sayfa"><div class="yukleniyor">Vitrin yükleniyor…</div></main>
+<button id="sepet-bar" class="sepet-bar gizli" data-sepet-ac></button>
 <div id="perde" class="perde gizli"><div class="sayfa-alt" id="sheet"></div></div>
 <script>
 // Herkese açık vitrin: sadece vitrin_yayin tablosundaki anlık görüntüyü okur (uygulamanın geri kalanına erişimi yok)
@@ -27,12 +28,55 @@ const usdKisa = n => new Intl.NumberFormat("en-US", { style: "currency", currenc
 const kisa = ad => String(ad || "").replace(/ - \d.*$/, "").replace(/\s*\(.*?\)/g, "");
 const DURUM = { satista: "Satışta", rezerve: "Rezerve", satildi: "Satıldı" };
 let veri = null, tip = "hepsi", sira = "yeni", mag = "ana", tekMagaza = false;
-const ANA = { id: "ana", kisa: "hugolizm-tcg", ad: "hugolizm.tcg", aciklama: "Pokémon TCG • kart, slab ve kapalı ürün", iletisim: "Instagram & TikTok @hugolizm.tcg" };
+const ANA = { id: "ana", kisa: "hugolizm-tcg", siparis: { ig: "hugolizm.tcg" }, ad: "hugolizm.tcg", aciklama: "Pokémon TCG • kart, slab ve kapalı ürün", iletisim: "Instagram & TikTok @hugolizm.tcg" };
 const mList = () => (veri.magazalar && veri.magazalar.length ? veri.magazalar : [ANA]);
 const mAktif = () => mList().find(m => m.id === mag) || mList()[0];
 const logoOk = l => typeof l === "string" && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(l);
 const logo = m => logoOk(m.logo) ? `<img src="${m.logo}" alt="">` : m.id === "ana" ? '<img src="icons/logo.png" alt="">' : `<div class="v-harf">${esc((m.ad || "?").trim().charAt(0).toLocaleUpperCase("tr"))}</div>`;
 const tlOf = x => x.para === "USD" ? x.fiyat * veri.kur : x.fiyat;
+const usdOf = x => x.para === "USD" ? x.fiyat : x.fiyat / veri.kur;
+// ---- sepet (bu cihazda, mağaza başına saklanır)
+const sKey = () => "hz-sepet-" + mAktif().id;
+const sepetAl = () => { try { const l = JSON.parse(localStorage.getItem(sKey()) || "[]"); return Array.isArray(l) ? l : []; } catch { return []; } };
+const sepetYaz = l => { try { localStorage.setItem(sKey(), JSON.stringify(l)); } catch { } };
+const sepetUrun = () => { const mg = mAktif(); return sepetAl().map(id => (veri.urunler || []).find(x => x.id === id && (x.magaza || "ana") === mg.id && x.durum === "satista")).filter(Boolean); };
+const sepette = id => sepetAl().includes(id);
+function sepetDegis(id) { const l = sepetAl(), i = l.indexOf(id); if (i >= 0) l.splice(i, 1); else l.push(id); sepetYaz(l); return i < 0; }
+function sepetBar() {
+  const l = sepetUrun(), b = $("#sepet-bar"); sepetYaz(l.map(x => x.id));
+  if (!l.length) return b.classList.add("gizli");
+  b.innerHTML = `<span>🛒 Sepet • ${l.length} ürün</span><b>${tl0.format(l.reduce((t, x) => t + tlOf(x), 0))} ›</b>`; b.classList.remove("gizli");
+}
+const satirFiyat = x => x.para === "USD" ? `${usdKisa(x.fiyat)} (≈ ${tl0.format(tlOf(x))})` : tl0.format(x.fiyat);
+function siparisMetni(ad, not) {
+  const mg = mAktif(), l = sepetUrun(), tl = l.reduce((t, x) => t + tlOf(x), 0), usd = l.reduce((t, x) => t + usdOf(x), 0);
+  return `Merhaba! ${mg.ad} vitrininden şu ürünleri almak istiyorum:\n\n${l.map((x, i) => `${i + 1}) ${kisa(x.ad)}${x.slabAd ? " • " + x.slabAd : ""}${x.set ? " • " + x.set : ""} — ${satirFiyat(x)}`).join("\n")}\n\nToplam: ${tl0.format(tl)} (≈ ${usdKisa(usd)})${ad ? "\nAdım: " + ad : ""}${not ? "\nNot: " + not : ""}\n\nVitrin: ${location.origin}${location.pathname.replace(/[^/]*$/, "")}${mg.id !== "ana" && mg.kisa ? "m/" + mg.kisa : ""}`;
+}
+function sepetAc() {
+  const mg = mAktif(), l = sepetUrun(), s = mg.siparis || {};
+  if (!l.length) { $("#perde").classList.add("gizli"); return sepetBar(); }
+  const tl = l.reduce((t, x) => t + tlOf(x), 0), usd = l.reduce((t, x) => t + usdOf(x), 0), kanal = !!(s.wa || s.ig || s.eposta);
+  $("#sheet").innerHTML = `<div class="tutamak"></div><h3 class="sepet-bas">🛒 Sepetin <span>${esc(mg.ad)}</span></h3>
+    <div class="sepet-liste">${l.map(x => `<div class="sepet-satir"><div class="sepet-g">${x.gorsel}</div><div class="sepet-b"><b>${esc(kisa(x.ad))}</b><span>${esc(x.slabAd || x.set || "")}</span><em>${satirFiyat(x)}</em></div><button class="sepet-sil" data-sepet-sil="${esc(x.id)}" aria-label="Çıkar">✕</button></div>`).join("")}</div>
+    <div class="sepet-toplam"><span>Toplam</span><b>${tl0.format(tl)}</b><small>≈ ${usdKisa(usd)}</small></div>
+    <label class="sepet-lbl">Adın (isteğe bağlı)</label><input id="sp-ad" maxlength="40" placeholder="örn. Ahmet">
+    <label class="sepet-lbl">Not (isteğe bağlı)</label><input id="sp-not" maxlength="120" placeholder="örn. Kargo ile İstanbul'a">
+    <p class="sepet-ipucu">Aşağıdan birini seçince ürün listen hazır mesaj olarak açılır, sen gönderirsin. Ödeme ve kargoyu mağazayla konuşursun.</p>
+    ${kanal ? `<div class="sepet-kanal">${s.wa ? `<button class="btn sk-wa" data-sk="wa">WhatsApp ile gönder</button>` : ""}${s.ig ? `<button class="btn sk-ig" data-sk="ig">Instagram'dan gönder</button>` : ""}${s.eposta ? `<button class="btn sk-ep" data-sk="ep">E-posta ile gönder</button>` : ""}</div>`
+      : `<p class="sepet-ipucu">${mg.iletisim ? "Bu mağazaya ulaş: <b>" + esc(mg.iletisim) + "</b>" : ""}</p><button class="btn sk-wa" data-sk="kopya">Listeyi kopyala</button>`}
+    <div class="sepet-uyari" id="sp-uyari"></div><button class="sepet-bosalt" data-sepet-bosalt>Sepeti boşalt</button>`;
+  $("#perde").classList.remove("gizli");
+}
+async function kopyala(t) { try { await navigator.clipboard.writeText(t); return true; } catch { const a = document.createElement("textarea"); a.value = t; document.body.appendChild(a); a.select(); let ok = false; try { ok = document.execCommand("copy"); } catch { } a.remove(); return ok; } }
+async function gonder(k) {
+  const s = mAktif().siparis || {}, m = siparisMetni($("#sp-ad")?.value.trim(), $("#sp-not")?.value.trim()), u = $("#sp-uyari");
+  if (k === "wa") return window.open(`https://wa.me/${encodeURIComponent(s.wa)}?text=${encodeURIComponent(m)}`, "_blank", "noopener");
+  if (k === "ep") return (location.href = `mailto:${encodeURIComponent(s.eposta).replace("%40", "@")}?subject=${encodeURIComponent(mAktif().ad + " • sipariş")}&body=${encodeURIComponent(m)}`);
+  const ok = await kopyala(m);
+  if (k === "kopya") { u.textContent = ok ? "Liste kopyalandı ✓ Mağazaya mesaj olarak yapıştır." : "Kopyalanamadı, listeyi elle yaz."; return; }
+  u.textContent = ok ? "Ürün listesi kopyalandı ✓ Instagram açılınca mesaj kutusuna yapıştır." : "Instagram açılıyor; ürünleri mesajda yazman gerekecek.";
+  setTimeout(() => window.open(`https://ig.me/m/${encodeURIComponent(s.ig)}`, "_blank", "noopener"), 700);
+}
 function fiyat(x) {
   const usd = x.para === "USD" ? x.fiyat : x.fiyat / veri.kur;
   return `<span class="v-usd">${x.para === "USD" ? "" : "≈ "}${usdKisa(usd)}</span><span class="v-tl">${x.para === "USD" ? "≈ " : ""}${tl0.format(tlOf(x))}</span>`;
@@ -42,25 +86,31 @@ function ciz() {
   if (tip !== "hepsi" && !tipler.includes(tip)) tip = "hepsi";
   const sr = { yeni: (a, b) => (b.olusturma || "").localeCompare(a.olusturma || ""), pahali: (a, b) => tlOf(b) - tlOf(a), ucuz: (a, b) => tlOf(a) - tlOf(b) }[sira];
   const l = tum.filter(x => tip === "hepsi" || x.tip === tip).sort((a, b) => (a.durum === "satildi") - (b.durum === "satildi") || sr(a, b));
-  document.title = mg.ad + " • Vitrin";
+  document.title = mg.ad + " • Vitrin"; setTimeout(sepetBar);
   $("#sayfa").innerHTML = `${!tekMagaza && mList().length > 1 ? `<div class="v-magazalar"><span>Mağazalar</span><div class="chip-sira">${mList().map(m => `<button class="chip ${m.id === mg.id ? "aktif" : ""}" data-vm="${esc(m.id)}">${esc(m.ad)}</button>`).join("")}</div></div>` : ""}<div class="v-bas">${logo(mg)}<div><b>${esc(mg.ad)}</b><span>${esc(mg.aciklama || "")}</span></div></div>
     ${tipler.length > 1 ? `<div class="chip-sira v-chipler"><button class="chip ${tip === "hepsi" ? "aktif" : ""}" data-vf="hepsi">Hepsi</button>${tipler.map(t => `<button class="chip ${tip === t ? "aktif" : ""}" data-vf="${t}">${{ kart: "🃏 Kartlar", slab: "🏆 Slablar", sealed: "📦 Kapalı ürünler" }[t]}</button>`).join("")}</div>` : ""}
     ${l.length ? `<label class="sira-kutu v-sira"><span>↕ Sırala</span><select id="sira"><option value="yeni" ${sira === "yeni" ? "selected" : ""}>Yeni eklenenler</option><option value="pahali" ${sira === "pahali" ? "selected" : ""}>Fiyat: yüksekten düşüğe</option><option value="ucuz" ${sira === "ucuz" ? "selected" : ""}>Fiyat: düşükten yükseğe</option></select></label>` : ""}
-    <div class="v-grid">${l.map(x => `<button class="v-urun ${esc(x.tip)} ${esc(x.durum)}" data-ac="${esc(x.id)}"><div class="v-gorsel">${x.gorsel}${x.durum !== "satista" ? `<span class="v-serit">${DURUM[x.durum] || ""}</span>` : ""}</div>
+    <div class="v-grid">${l.map(x => `<button class="v-urun ${esc(x.tip)} ${esc(x.durum)}" data-ac="${esc(x.id)}"><div class="v-gorsel">${x.gorsel}${x.durum !== "satista" ? `<span class="v-serit">${DURUM[x.durum] || ""}</span>` : `<span class="v-sepet-ekle ${sepette(x.id) ? "var" : ""}" data-sepet="${esc(x.id)}" role="button" aria-label="Sepete ekle">${sepette(x.id) ? "✓" : "+"}</span>`}</div>
       <div class="v-bilgi"><b>${esc(kisa(x.ad))}</b><span>${esc(x.set)}</span>${x.not ? `<em>${esc(x.not)}</em>` : ""}<div class="v-fiyat">${x.durum === "satildi" ? "Satıldı" : fiyat(x)}</div></div></button>`).join("")
       || `<div class="v-bos">${veri.kapali ? "Bu vitrin şu an kapalı." : "Vitrin şu an boş.<br>Yakında yeni ürünler!"}</div>`}</div>
-    <p class="v-alt">Fiyat ve bilgi için yaz${mg.iletisim ? ` • <b>${esc(mg.iletisim)}</b>` : ""}<br><span style="font-size:11px">Son güncelleme: ${new Date(veri.zaman).toLocaleString("tr-TR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })} • TL karşılığı o günün kuruyla</span></p>`;
+    <p class="v-alt">Beğendiklerini <b>+</b> ile sepete ekle, sepetten tek mesajla sipariş ver.<br>Fiyat ve bilgi için yaz${mg.iletisim ? ` • <b>${esc(mg.iletisim)}</b>` : ""}<br><span style="font-size:11px">Son güncelleme: ${new Date(veri.zaman).toLocaleString("tr-TR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })} • TL karşılığı o günün kuruyla</span></p>`;
 }
 function ac(id) {
   const x = veri.urunler.find(y => y.id === id); if (!x) return;
   $("#sheet").innerHTML = `<div class="tutamak"></div><div class="v-detay"><div class="v-detay-gorsel">${x.gorselBuyuk || x.gorsel}</div><b class="v-detay-ad">${esc(x.ad)}</b><span class="v-detay-set">${esc(x.set)}${x.slabAd ? " • " + esc(x.slabAd) : ""}</span>
-    ${x.not ? `<p class="v-detay-not">${esc(x.not)}</p>` : ""}<div class="v-detay-fiyat ${esc(x.durum)}">${x.durum === "satildi" ? "Satıldı" : fiyat(x)}${x.durum === "rezerve" ? "<small>Rezerve</small>" : ""}</div></div>`;
+    ${x.not ? `<p class="v-detay-not">${esc(x.not)}</p>` : ""}<div class="v-detay-fiyat ${esc(x.durum)}">${x.durum === "satildi" ? "Satıldı" : fiyat(x)}${x.durum === "rezerve" ? "<small>Rezerve</small>" : ""}</div>
+    ${x.durum === "satista" ? `<button class="btn ana tam v-detay-sepet" data-sepet="${esc(x.id)}" data-detay="1">${sepette(x.id) ? "✓ Sepette • çıkar" : "🛒 Sepete ekle"}</button>` : ""}</div>`;
   $("#perde").classList.remove("gizli");
 }
 document.addEventListener("click", e => {
   if (e.target.id === "perde") return $("#perde").classList.add("gizli");
   const m = e.target.closest("[data-vm]"); if (m) { mag = m.dataset.vm; tip = "hepsi"; ciz(); return window.scrollTo(0, 0); }
   const f = e.target.closest("[data-vf]"); if (f) { tip = f.dataset.vf; return ciz(); }
+  const sp = e.target.closest("[data-sepet]"); if (sp) { e.stopPropagation(); const eklendi = sepetDegis(sp.dataset.sepet); if (sp.dataset.detay) { sp.textContent = eklendi ? "✓ Sepette • çıkar" : "🛒 Sepete ekle"; } const y = window.scrollY; ciz(); window.scrollTo(0, y); return; }
+  if (e.target.closest("[data-sepet-ac]")) return sepetAc();
+  const ss = e.target.closest("[data-sepet-sil]"); if (ss) { sepetDegis(ss.dataset.sepetSil); sepetBar(); return sepetAc(); }
+  if (e.target.closest("[data-sepet-bosalt]")) { sepetYaz([]); sepetBar(); return $("#perde").classList.add("gizli"); }
+  const sk = e.target.closest("[data-sk]"); if (sk) return gonder(sk.dataset.sk);
   const a = e.target.closest("[data-ac]"); if (a) ac(a.dataset.ac);
 });
 document.addEventListener("change", e => { if (e.target.id === "sira") { sira = e.target.value; ciz(); } });
