@@ -6,7 +6,7 @@ import sharp from "sharp";
 if (!fs.existsSync("vitrin-ayar.json")) { console.log("vitrin-ayar.json yok, atlandı"); process.exit(0); }
 const c = JSON.parse(fs.readFileSync("vitrin-ayar.json", "utf8"));
 const [sahip, repo] = (process.env.GITHUB_REPOSITORY || "hugolizmtcg/hugolizm-panel").split("/");
-const TABAN = `https://${sahip}.github.io/${repo}/`;
+const TABAN = process.env.VITRIN_TABAN || `https://${sahip}.github.io/${repo}/`;
 const r = process.env.VITRIN_TEST ? { ok: true, json: async () => JSON.parse(fs.readFileSync(process.env.VITRIN_TEST, "utf8")) } : await fetch(`https://${c.p}.supabase.co/rest/v1/vitrin_yayin?user_id=eq.${c.u}&select=veri`, { headers: { apikey: c.k, Authorization: `Bearer ${c.k}` } });
 if (!r.ok) throw new Error("vitrin okunamadı: " + r.status);
 const j = await r.json(), v = j[0]?.veri || {};

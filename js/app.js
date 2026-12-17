@@ -621,7 +621,7 @@ async function guncellemeyiZorla() {
   try { const r = await navigator.serviceWorker?.getRegistrations(); for (const x of r || []) await x.unregister(); for (const k of await caches.keys()) if (k !== "hugolizm-resim") await caches.delete(k); } catch {}
   location.reload();
 }
-const SURUM = "v32 • 18 Aralık 2026";
+const SURUM = "v33 • 18 Aralık 2026";
 
 // ---------- ekleme akışı
 $("#fab").addEventListener("click", () => ekleAc());
@@ -1129,7 +1129,9 @@ kisaYukle();
 const kisaVar = () => !!(kisaAyar && kisaAyar.u && kisaAyar.u === B.kullaniciId());
 function vitrinLinki(mid = "ana") {
   const a = B.bulutAyar(), u = B.kullaniciId(); if (!a.url || !u) return null;
-  if (kisaVar()) { const m = tumMagazalar().find(x => x.id === mid); const k = m && mKisa(m); if (k) return `${location.origin}${location.pathname.replace(/[^/]*$/, "")}m/${k}/`; }
+  if (kisaVar()) { const m = tumMagazalar().find(x => x.id === mid); const k = m && mKisa(m); if (k) { const t = /^https:\/\/[a-z0-9.-]+\/$/.test(kisaAyar.taban || "") ? kisaAyar.taban : null; // kendi alan adı (hugolizmtcg.com)
+    if (t) return mid === "ana" ? t.replace(/\/$/, "") : `${t}m/${k}`;
+    return `${location.origin}${location.pathname.replace(/[^/]*$/, "")}m/${k}/`; } }
   let h; try { h = new URL(a.url).hostname; } catch { return null; }
   const p = /\.supabase\.co$/.test(h) ? `p=${h.split(".")[0]}` : `s=${encodeURIComponent(a.url)}`;
   return `${location.origin}${location.pathname.replace(/[^/]*$/, "")}v.html#${p}&k=${encodeURIComponent(a.anahtar)}&u=${u}${mid !== "ana" ? `&m=${encodeURIComponent(mid)}` : ""}`;
