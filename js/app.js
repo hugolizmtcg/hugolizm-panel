@@ -549,13 +549,13 @@ if (!azHareket) {
 }
 function ciz() {
   document.body.classList.toggle("vitrin-modu", vitrinKilit);
-  if (vitrinKilit) { $("#sayfa").innerHTML = vitrinSayfa(); $("#kur-etiket").textContent = "Satıştaki ürünler"; return; }
+  if (vitrinKilit) { $("#sayfa").innerHTML = vitrinSayfa(); $("#kur-etiket").textContent = "Satıştaki ürünler"; $("#ust-kur").textContent = ""; return; }
   $("#sayfa").innerHTML = (!["ayarlar", "istek", "master", "vitrinYonet", "magazaListe"].includes(aktifSayfa) ? pfBar() : "") + SAYFALAR[aktifSayfa]();
   sayacOynat();
   if (aktifSayfa === "koleksiyon") kolDoldur();
   if (aktifSayfa === "istek") istekDoldur();
   document.querySelectorAll(".altnav button").forEach(b => b.classList.toggle("aktif", b.dataset.git === (["vitrinYonet", "magazaListe"].includes(aktifSayfa) ? "vitrin" : aktifSayfa)));
-  const kb = kurBilgi(); $("#kur-etiket").textContent = `1 $ = ${guncelKur().toFixed(2)} ₺ • ${PF === "hepsi" ? "Tüm portföyler" : PF} • ${kartlarF().length} kart, ${slablarF().length} slab, ${sealedF().length} kapalı`;
+  const kb = kurBilgi(); $("#ust-kur").textContent = `1 $ = ${guncelKur().toFixed(2)} ₺`; $("#kur-etiket").textContent = `1 $ = ${guncelKur().toFixed(2)} ₺ • ${PF === "hepsi" ? "Tüm portföyler" : PF} • ${kartlarF().length} kart, ${slablarF().length} slab, ${sealedF().length} kapalı`;
 }
 document.querySelectorAll(".altnav button").forEach(b => b.addEventListener("click", () => { if (b.dataset.git === "vitrin") { aktifSayfa = "magazaListe"; ciz(); return window.scrollTo(0, 0); } aktifSayfa = b.dataset.git; ciz(); window.scrollTo(0, 0); }));
 
@@ -621,7 +621,7 @@ async function guncellemeyiZorla() {
   try { const r = await navigator.serviceWorker?.getRegistrations(); for (const x of r || []) await x.unregister(); for (const k of await caches.keys()) if (k !== "hugolizm-resim") await caches.delete(k); } catch {}
   location.reload();
 }
-const SURUM = "v34 • 18 Aralık 2026";
+const SURUM = "v35 • 18 Aralık 2026";
 
 // ---------- ekleme akışı
 $("#fab").addEventListener("click", () => ekleAc());

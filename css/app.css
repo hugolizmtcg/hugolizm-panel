@@ -436,3 +436,11 @@ table.degisim td:first-child { font-weight: 800; }
   .ust-yazi { flex: none; }
   .ust-btnlar { position: absolute; right: 16px; bottom: 10px; }
 }
+
+/* v35 bilgisayarda: ortada sadece logo + ad, kur solda buton gibi */
+.ust-kur { display: none; }
+@media (min-width: 760px) {
+  .ust-yazi span { display: none; }
+  .ust-yazi b { font-size: 20px; }
+  .ust-kur:not(:empty) { display: flex; align-items: center; position: absolute; left: 16px; bottom: 10px; height: 40px; padding: 0 14px; background: var(--kart2); border: 1px solid var(--cizgi); border-radius: 12px; font-size: 15px; font-weight: 700; white-space: nowrap; }
+}
