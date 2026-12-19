@@ -238,14 +238,17 @@ function masterMenu(anahtar) {
 // tüm slabların değerini tek ekranda güncelle (graded fiyat için otomatik kaynak yok)
 function slabTopluGuncelle() {
   const l = slablarF().filter(k => k.durum !== "satildi").sort((a, b) => (Number(b.elleDeger) || 0) - (Number(a.elleDeger) || 0));
+  const otoBas = async b => { if (!B.bulutDurum().bagli) return bildir("Önce Ayarlar'dan buluta giriş yap"); b.disabled = true; b.textContent = "Güncelleniyor…"; const n = await slabOtoGuncelle(true); sheetKapat(); ciz(); bildir(n ? `${n} slab güncellendi ✓` : "Güncellenecek slab yok (bugün güncellenmiş ya da fiyat bulunamadı)"); };
   sheetAc(`<h3>⟳ Slab değerlerini güncelle</h3>
-    <p class="ipucu" style="margin-top:0">Her slabın yanındaki eBay ya da Collectr butonuyla güncel fiyata bak, yeni değeri dolar olarak yaz. Boş bıraktıkların değişmez. En altta hepsini birden kaydet.</p>
+    <button class="btn ana tam" id="toplu-oto">⟳ eBay satışlarından otomatik güncelle</button>
+    <p class="ipucu">Panel her gün açıldığında bunu kendisi yapar (şirket + nota göre eBay satış ortalaması). Elle değer yazmak istersen aşağıya yaz; boş bıraktıkların değişmez.</p>
     ${l.map(k => { const u = K.urun(k.urunId) || { ad: k.ad, set: k.set }; const son = k.degerGecmis?.[k.degerGecmis.length - 1]; return `
     <div class="toplu-satir"><div class="toplu-resim">${slabGorsel(k)}</div><div class="toplu-orta"><b>${esc(kartAdKisa(u.ad))}</b><span>${esc(slabAd(k))} • ${esc(u.setKisa || u.set || "")}</span>
       <span>Şu an: <b>${k.elleDeger != null && k.elleDeger !== "" ? fUSD(Number(k.elleDeger)) : "girilmedi"}</b>${son ? ` • ${esc(son.d)}` : ""}</span>
       <input data-toplu="${k.id}" inputmode="decimal" placeholder="Yeni değer ($)">
       <div class="toplu-link"><a class="btn mini" href="${ebayLink(u, k)}" target="_blank" rel="noopener">eBay ↗</a><a class="btn mini" href="${K.collectrLink(u)}" target="_blank" rel="noopener">Collectr ↗</a><a class="btn mini" href="${K.pcLink(u)}" target="_blank" rel="noopener">PC ↗</a></div></div></div>`; }).join("")}
     <button class="btn ana tam" id="toplu-kaydet">Hepsini kaydet</button>`, kok => {
+    $("#toplu-oto", kok).addEventListener("click", e => otoBas(e.currentTarget));
     $("#toplu-kaydet", kok).addEventListener("click", () => {
       let n = 0;
       kok.querySelectorAll("[data-toplu]").forEach(i => {
@@ -621,7 +624,7 @@ async function guncellemeyiZorla() {
   try { const r = await navigator.serviceWorker?.getRegistrations(); for (const x of r || []) await x.unregister(); for (const k of await caches.keys()) if (k !== "hugolizm-resim") await caches.delete(k); } catch {}
   location.reload();
 }
-const SURUM = "v36 • 18 Aralık 2026";
+const SURUM = "v37 • 19 Aralık 2026";
 
 // ---------- ekleme akışı
 $("#fab").addEventListener("click", () => ekleAc());
@@ -760,7 +763,7 @@ function kartDetay(id) {
     <div class="satir-bilgi"><span>Alış</span><b>${k.maliyetYok ? "Bilinmiyor (uzun vade)" : `${k.alisPara === "USD" ? fUSD(k.alisFiyat) + " ≈ " : ""}${fP(cv(k.alisFiyat, k.alisPara, k.alisKur))}`}${h.adet > 1 ? ` ×${h.adet}` : ""}</b></div>
     <div class="satir-bilgi"><span>Portföy</span><b>${esc(pfAd(k))}</b></div>
     <div class="satir-bilgi"><span>Alış tarihi</span><b>${esc(k.alisTarih || "—")}</b></div>
-    ${slabMi(k) ? `<div class="satir-bilgi"><span>Slab değeri (senin girdiğin)</span><b>${h.piyasaUSD != null ? `${fUSD(h.piyasaUSD)} ≈ ${fTL(h.piyasaUSD * guncelKur())}` : "Girilmedi"}</b></div>
+    ${slabMi(k) ? `<div class="satir-bilgi"><span>Slab değeri ${k.otoDeger && !k.otoDeger.yok && k.otoDeger.d === k.degerGecmis?.[k.degerGecmis.length - 1]?.d ? `(otomatik • eBay satışları${k.otoDeger.adet ? ", " + k.otoDeger.adet + " satış" : ""})` : "(senin girdiğin)"}</span><b>${h.piyasaUSD != null ? `${fUSD(h.piyasaUSD)} ≈ ${fTL(h.piyasaUSD * guncelKur())}` : "Girilmedi"}</b></div>
     ${k.degerGecmis?.length ? `<div class="satir-bilgi"><span>Son güncelleme</span><b>${esc(k.degerGecmis[k.degerGecmis.length - 1].d)}${k.degerGecmis.length > 1 ? ` • önceki ${fUSD(k.degerGecmis[k.degerGecmis.length - 2].v)}` : ""}</b></div>` : ""}
     <div class="satir-bilgi"><span>Raw kart fiyatı (TCGplayer)</span><b>${fUSD(u.piyasa)}</b></div>
     ${k.durum !== "satildi" ? gradedButon(k.urunId, k.slab, "d") : ""}
@@ -1246,6 +1249,32 @@ function gradedButon(urunId, slab, onek) {
   return `<button type="button" class="btn tam graded-btn" data-graded="${urunId}" data-dil="${dilOf(urunId)}" data-onek="${onek}" ${slab ? `data-sirket="${esc(slab.sirket)}" data-not="${esc(slab.not)}"` : ""}>💲 Graded fiyatları bul (PSA, CGC, BGS, ACE…)</button><div class="graded-sonuc" id="${onek}-graded-sonuc"></div>`;
 }
 const notEsit = (a, b) => parseFloat(a) === parseFloat(b) && /Black|Pristine/.test(a) === /Black|Pristine/.test(b);
+// Slab değerlerini otomatik güncelle: günde bir kez, eBay satışları (PokemonPriceTracker). Ücretsiz plan ~50 sorgu/gün → en fazla 40 slab, en eski güncellenen önce.
+const OTO_SINIR = 40;
+let otoCalisiyor = false;
+async function slabOtoGuncelle(zorla = false) {
+  if (otoCalisiyor || !B.bulutDurum().bagli) return 0;
+  const bugunK = "hugolizm-slab-oto";
+  if (!zorla && localStorage.getItem(bugunK) === bugun()) return 0;
+  otoCalisiyor = true; let n = 0, hata = 0;
+  try {
+    const l = V.veri().kartlar.filter(k => k.slab && k.durum !== "satildi" && /^\d+$/.test(String(k.urunId)) && k.slab.sirket && k.slab.sirket !== "Diğer" && k.degerGecmis?.[k.degerGecmis.length - 1]?.d !== bugun())
+      .sort((a, b) => (a.otoDeger?.d || "").localeCompare(b.otoDeger?.d || "")).slice(0, OTO_SINIR);
+    for (const k of l) {
+      let r; try { r = await gradedFiyat(k.urunId, dilOf(k.urunId)); } catch (e) { if (++hata >= 3) break; continue; }
+      const g = r.liste.find(x => x.sirket === k.slab.sirket && notEsit(x.not, k.slab.not));
+      const guncel = V.veri().kartlar.find(x => x.id === k.id);
+      if (!guncel) continue;
+      if (!g || !(g.fiyat > 0)) { V.kartGuncelle(k.id, { otoDeger: { d: bugun(), yok: true } }); continue; }
+      const v = Math.round(g.fiyat * 100) / 100;
+      let gg = guncel.degerGecmis || []; const son = gg[gg.length - 1]; gg = son?.d === bugun() ? [...gg.slice(0, -1), { d: bugun(), v }] : [...gg, { d: bugun(), v }];
+      V.kartGuncelle(k.id, { elleDeger: v, degerGecmis: gg, otoDeger: { d: bugun(), adet: g.adet ?? null } }); n++;
+    }
+    localStorage.setItem(bugunK, bugun());
+  } finally { otoCalisiyor = false; }
+  if (n) { ciz(); bildir(`${n} slabın değeri eBay satışlarına göre güncellendi ✓`); }
+  return n;
+}
 async function gradedGoster(btn, zorla = false) {
   const kok = btn.closest("#sheet") || document, onek = btn.dataset.onek, kutu = $(`#${onek}-graded-sonuc`, kok);
   const secSirket = kok.querySelector("#f-sirket")?.value || kok.querySelector("#v-sirket")?.value || btn.dataset.sirket, secNot = kok.querySelector("#f-not-g")?.value || kok.querySelector("#v-not-g")?.value || btn.dataset.not;
@@ -1296,6 +1325,7 @@ document.addEventListener("click", async e => {
   kisaAta();
   ciz();
   vitrinYayinla().catch(() => { });
+  setTimeout(() => slabOtoGuncelle().catch(e => console.warn("slab oto", e)), 4000);
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => r.update()).catch(() => {});
     let yenilendi = false; // yeni sürüm devreye girince bir kez yenile
