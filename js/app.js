@@ -74,8 +74,23 @@ const tumKartlarF = () => V.veri().kartlar.filter(pfIcinde);
 const kartlarF = () => tumKartlarF().filter(k => !slabMi(k));
 const slablarF = () => tumKartlarF().filter(slabMi);
 const sealedF = () => V.veri().sealed.filter(pfIcinde);
+// Sekmeye göre portföyler: kartlar sekmesinde sadece kartı olan portföyler, slablarda slabı olanlar, kapalıda kapalı ürünü olanlar.
+// Hiç kaydı olmayan (yeni açılmış) portföyler her yerde görünür; seçili olan da hep görünür.
+function pfSekmeTipi() {
+  if (aktifSayfa === "kartlar") return "kart";
+  if (aktifSayfa === "slab" || aktifSayfa === "sealed") return aktifSayfa;
+  if (aktifSayfa === "koleksiyon") return filtre.kolTip || "kart";
+  return null;
+}
+function pfGorunen() {
+  const l = portfoyler(), tip = pfSekmeTipi(); if (!tip) return l;
+  const d = V.veri(), sayac = {}, ekle = (x, t) => { const p = pfAd(x); (sayac[p] ||= new Set()).add(t); };
+  for (const k of d.kartlar) ekle(k, slabMi(k) ? "slab" : "kart");
+  for (const s of d.sealed) ekle(s, "sealed");
+  return l.filter(p => p === PF || !sayac[p] || sayac[p].has(tip));
+}
 function pfBar() {
-  const l = portfoyler(); if (l.length < 2 && PF === "hepsi") return `<div class="chip-sira pf-sira"><span class="pf-etiket">Portföy:</span><button class="chip aktif">${esc(l[0])}</button><button class="chip" data-git-ayar="1">＋ Yeni portföy</button></div>`;
+  const t = portfoyler(), l = pfGorunen(); if (t.length < 2 && PF === "hepsi") return `<div class="chip-sira pf-sira"><span class="pf-etiket">Portföy:</span><button class="chip aktif">${esc(t[0])}</button><button class="chip" data-git-ayar="1">＋ Yeni portföy</button></div>`;
   return `<div class="chip-sira pf-sira"><span class="pf-etiket">Portföy:</span><button class="chip ${PF === "hepsi" ? "aktif" : ""}" data-pf="hepsi">Tümü</button>${l.map(x => `<button class="chip ${PF === x ? "aktif" : ""}" data-pf="${esc(x)}">${esc(x)}</button>`).join("")}</div>`;
 }
 // ---------- slab (graded) kartlar: kartlar içinde k.slab = { sirket, not, sertNo }; kartlardan HER YERDE ayrı tutulur
@@ -624,7 +639,7 @@ async function guncellemeyiZorla() {
   try { const r = await navigator.serviceWorker?.getRegistrations(); for (const x of r || []) await x.unregister(); for (const k of await caches.keys()) if (k !== "hugolizm-resim") await caches.delete(k); } catch {}
   location.reload();
 }
-const SURUM = "v39 • 19 Aralık 2026";
+const SURUM = "v40 • 19 Aralık 2026";
 
 // ---------- ekleme akışı
 $("#fab").addEventListener("click", () => ekleAc());
