@@ -478,3 +478,7 @@ body.vitrin-modu:has(.sepet-bar:not(.gizli)) { padding-bottom: 90px; }
 .sepet-bosalt { display: block; margin: 10px auto 0; background: none; border: 0; color: var(--soluk); text-decoration: underline; font-size: 13px; }
 .v-detay-sepet { margin-top: 14px; }
 .m-siparis { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--cizgi); }
+
+/* v38 katalog dışı kart */
+.ozel-ekle-btn { margin-top: 14px; border-style: dashed; text-transform: none; letter-spacing: 0; font-size: 14px; }
+.iki-kolon { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

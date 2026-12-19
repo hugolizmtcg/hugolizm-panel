@@ -22,15 +22,22 @@ function varyantlar(x) {
     .sort((a, b) => (VSIRA.indexOf(a.kod) + 1 || 99) - (VSIRA.indexOf(b.kod) + 1 || 99));
 }
 export const varyantAdi = kod => VAD[kod] || kod || "";
+// Katalog dışı (elle eklenen) ürünler: id "oz-…" (Endonezya, Korece vb. baskılar)
+let OZEL = new Map();
+export function ozelYukle(liste) { OZEL = new Map((liste || []).map(o => [o.id, o])); }
+export const ozelMi = id => String(id || "").startsWith("oz-");
+const ozelUrun = o => o && { id: o.id, ad: o.ad + (o.numara ? " - " + o.numara : ""), grupId: null, set: o.set || "Diğer", setKisa: o.set || "", tarih: "", numara: o.numara || "", nadirlik: "", tip: o.tip === "sealed" ? "sealed" : "kart", piyasa: o.deger != null && o.deger !== "" ? Number(o.deger) : null, enDusuk: null, dil: o.dil || "Diğer", varyantlar: [], ozel: true, collectr: o.collectr || "", foto: o.foto || null };
+const OZEL_YER = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 280"><rect width="200" height="280" rx="14" fill="#1e1e1e"/><text x="100" y="150" font-size="60" text-anchor="middle">🃏</text></svg>');
 export function urun(id) {
+  if (ozelMi(id)) return ozelUrun(OZEL.get(id)) || null;
   const x = IDX && IDX.get(Number(id));
   if (!x) return null;
   const g = GR[x[2]] || ["", "", ""];
   return { id: x[0], ad: x[1], grupId: x[2], set: g[0], setKisa: g[1], tarih: g[2], numara: x[3], nadirlik: x[4], tip: x[5] === "c" ? "kart" : "sealed", piyasa: x[6], enDusuk: x[7], dil: g[3] || "EN", varyantlar: varyantlar(x) };
 }
-export const resim = (id, buyuk = false) => `https://tcgplayer-cdn.tcgplayer.com/product/${id}_${buyuk ? "in_1000x1000" : "200w"}.jpg`;
+export const resim = (id, buyuk = false) => ozelMi(id) ? (OZEL.get(id)?.foto || OZEL_YER) : `https://tcgplayer-cdn.tcgplayer.com/product/${id}_${buyuk ? "in_1000x1000" : "200w"}.jpg`;
 export const pcLink = u => `https://www.pricecharting.com/search-products?type=prices&q=${encodeURIComponent(`pokemon ${u.ad.replace(/ - \d.*$/, "")} ${u.numara ? u.numara.split("/")[0] : ""} ${u.set.replace(/^[A-Z0-9]+: /, "")}`.trim())}`;
-export const collectrLink = u => `https://app.getcollectr.com/?query=${encodeURIComponent(`${u.ad.replace(/ - .*$/, "")} ${u.set.replace(/^[A-Z0-9]+: /, "")}`.trim())}`;
+export const collectrLink = u => u.collectr ? u.collectr : `https://app.getcollectr.com/?query=${encodeURIComponent(`${u.ad.replace(/ - .*$/, "")} ${u.set.replace(/^[A-Z0-9]+: /, "")}`.trim())}`;
 export const tcgLink = id => `https://www.tcgplayer.com/product/${id}`;
 
 // "151 charizard ex 199" gibi serbest aramayı puanlar
@@ -57,7 +64,11 @@ export function ara(sorgu, tip = "kart", limit = 30, dil = "hepsi") {
     sonuc.push([puan, i]);
   }
   sonuc.sort((a, b) => b[0] - a[0]);
-  const r = (limit ? sonuc.slice(0, limit) : sonuc).map(([, i]) => urun(IX[i][0])); // limit 0 = hepsi
+  // elle eklenen ürünler en üstte ("DIGER" = sadece bunlar)
+  const oz = [...OZEL.values()].filter(o => (o.tip === "sealed" ? "sealed" : "kart") === tip && (dil === "hepsi" || dil === "DIGER" || o.dil === dil) && t.every(w => tr(`${o.ad} ${o.set || ""} ${o.numara || ""} ${o.dil || ""}`).includes(w))).map(ozelUrun);
+  if (dil === "DIGER") { const r0 = limit ? oz.slice(0, limit) : oz; r0.toplam = oz.length; return r0; }
+  const r = [...oz, ...(limit ? sonuc.slice(0, Math.max(0, limit - oz.length)) : sonuc).map(([, i]) => urun(IX[i][0]))]; // limit 0 = hepsi
+  sonuc.length += oz.length;
   r.toplam = sonuc.length; // toplam eşleşme sayısı (sadece limit kadarı nesneye çevrilir)
   return r;
 }

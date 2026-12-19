@@ -624,7 +624,7 @@ async function guncellemeyiZorla() {
   try { const r = await navigator.serviceWorker?.getRegistrations(); for (const x of r || []) await x.unregister(); for (const k of await caches.keys()) if (k !== "hugolizm-resim") await caches.delete(k); } catch {}
   location.reload();
 }
-const SURUM = "v37 • 19 Aralık 2026";
+const SURUM = "v38 • 19 Aralık 2026";
 
 // ---------- ekleme akışı
 $("#fab").addEventListener("click", () => ekleAc());
@@ -632,11 +632,12 @@ function ekleAc(tip = "kart", onSorgu = "", mod = "kayit") {
   sheetAc(`
     <h3>${mod === "istek" ? "♡ Wishlist'e ekle" : mod === "vitrin" ? "⌂ Vitrine ekle (katalogdan)" : "Yeni ekle"}</h3>
     <div class="para-sec" id="tip-sec"><button data-tip="kart" class="${tip === "kart" ? "aktif" : ""}">🃏 Tekli kart</button>${mod === "istek" ? "" : `<button data-tip="slab" class="${tip === "slab" ? "aktif" : ""}">🏆 Slab</button>`}<button data-tip="sealed" class="${tip === "sealed" ? "aktif" : ""}">📦 Kapalı ürün</button></div>
-    <div class="chip-sira" id="dil-sec" style="margin-top:10px"><button class="chip aktif" data-dil="hepsi">Tüm diller</button><button class="chip" data-dil="EN">İngilizce</button><button class="chip" data-dil="JP">Japonca</button></div>
+    <div class="chip-sira" id="dil-sec" style="margin-top:10px"><button class="chip aktif" data-dil="hepsi">Tüm diller</button><button class="chip" data-dil="EN">İngilizce</button><button class="chip" data-dil="JP">Japonca</button><button class="chip" data-dil="DIGER">🌏 Diğer diller</button></div>
     <div class="arama" style="margin-top:12px"><input id="katalog-ara" placeholder="${tip !== "sealed" ? "örn. 151 charizard ex 199" : "örn. prismatic elite trainer box"}" value="${esc(onSorgu)}" autocomplete="off"><button class="mik" id="mik" title="Sesle söyle">🎤</button></div>
     <label class="btn tam tara-btn" id="tara-lbl" style="margin-top:10px;text-transform:none;letter-spacing:0;color:inherit;font-size:15px">📷 Kartı kamerayla tara (beta)<input type="file" id="tara-dosya" accept="image/*" capture="environment" hidden></label>
     <p class="ipucu" id="ses-ipucu">${sesVar() ? "🎤 Mikrofona bas ve söyle: “151 Charizard ex 199, 85 dolara aldım”" : "İpucu: klavyedeki mikrofonla da yazdırabilirsin."}</p>
-    <div id="sonuclar" class="sonuc-grid"></div>`, kok => {
+    <div id="sonuclar" class="sonuc-grid"></div>
+    <button class="btn tam ozel-ekle-btn" id="ozel-ekle">＋ Listede yok mu? Kartı elle ekle (Endonezya, Korece, Çince…)</button>`, kok => {
     let aktifTip = tip, sesVerisi = null, aktifDil = "hepsi", tumSonuc = [], gosterilen = 60;
     const ara = () => {
       const q = $("#katalog-ara", kok).value;
@@ -644,7 +645,7 @@ function ekleAc(tip = "kart", onSorgu = "", mod = "kayit") {
       gosterilen = 60; tumSonuc = q.trim() ? K.ara(q, aktifTip === "slab" ? "kart" : aktifTip, gosterilen, aktifDil) : [];
       sonucCiz();
     };
-    const sonucKutu = u => `<button class="sonuc ${u.tip === "sealed" ? "sealed" : ""}" data-sec="${u.id}"><img ${RS(u.id)} loading="lazy" alt=""><div><b>${esc(u.ad)}</b>${u.dil === "JP" ? "🇯🇵 " : ""}${esc(u.setKisa || u.set)}<br><em>${u.piyasa != null ? fUSD(u.piyasa) : "fiyat yok"}</em></div></button>`;
+    const sonucKutu = u => `<button class="sonuc ${u.tip === "sealed" ? "sealed" : ""}" data-sec="${u.id}"><img ${RS(u.id)} loading="lazy" alt=""><div><b>${esc(u.ad)}</b>${u.dil === "JP" ? "🇯🇵 " : ""}${u.ozel ? "🌏 " + esc(u.dil) + " • " : ""}${esc(u.setKisa || u.set)}<br><em>${u.piyasa != null ? fUSD(u.piyasa) : "fiyat yok"}</em></div></button>`;
     const sonucCiz = () => {
       const q = $("#katalog-ara", kok).value, toplam = tumSonuc.toplam ?? tumSonuc.length, kalan = toplam - gosterilen;
       $("#sonuclar", kok).innerHTML = !q.trim() ? "" : tumSonuc.length ? `<div class="sonuc-sayi">${toplam.toLocaleString("tr-TR")} sonuç${toplam > 60 ? " • aradığını göremiyorsan set adı ya da numara ekle (örn. “151 199”)" : ""}</div>` + tumSonuc.slice(0, gosterilen).map(sonucKutu).join("")
@@ -677,7 +678,10 @@ function ekleAc(tip = "kart", onSorgu = "", mod = "kayit") {
     $("#sonuclar", kok).addEventListener("click", e => {
       if (e.target.closest("#daha-fazla")) { gosterilen += 60; tumSonuc = K.ara($("#katalog-ara", kok).value, aktifTip === "slab" ? "kart" : aktifTip, gosterilen, aktifDil); sonucCiz(); return; }
       const b = e.target.closest("[data-sec]"); if (!b) return;
-      const u = K.urun(b.dataset.sec);
+      secIsle(K.urun(b.dataset.sec));
+    });
+    $("#ozel-ekle", kok).addEventListener("click", () => ozelUrunForm(aktifTip === "sealed" ? "sealed" : "kart", $("#katalog-ara", kok).value.trim(), u => secIsle(u)));
+    function secIsle(u) {
       if (mod === "istek") return istekForm(null, u);
       if (mod === "vitrin") return vitrinForm(null, { urunId: u.id, tip: u.tip !== "kart" ? "sealed" : aktifTip === "slab" ? "slab" : "kart", ad: u.ad, set: u.set, slab: aktifTip === "slab" && u.tip === "kart" ? { sirket: "PSA", not: "10", sertNo: "" } : null, oneriUSD: aktifTip === "slab" ? null : u.piyasa });
       if (u.tip !== "kart") return sealedForm(null, u, sesVerisi);
@@ -691,8 +695,37 @@ function ekleAc(tip = "kart", onSorgu = "", mod = "kayit") {
         $("#v-yeni", k2).addEventListener("click", () => kartForm(null, u, sesVerisi));
         k2.querySelectorAll("[data-kart]").forEach(x => x.addEventListener("click", () => kartDetay(x.dataset.kart)));
       });
-    });
+    }
     if (onSorgu) ara(); else setTimeout(() => $("#katalog-ara", kok).focus(), 250);
+  });
+}
+const OZEL_DILLER = ["Endonezya", "Korece", "Çince (Geleneksel)", "Çince (Basitleştirilmiş)", "Tayca", "Almanca", "Fransızca", "İtalyanca", "İspanyolca", "Portekizce", "İngilizce", "Japonca", "Diğer"];
+function ozelUrunForm(tip = "kart", onAd = "", sonra = null, id = null) {
+  const o = id ? (V.veri().ozelUrunler || []).find(x => x.id === id) : { ad: onAd, set: "", numara: "", dil: "Endonezya", collectr: "", deger: "", foto: null, tip };
+  if (!o) return;
+  sheetAc(`<h3>${id ? "Kart bilgisini düzenle" : tip === "sealed" ? "＋ Listede olmayan kapalı ürün" : "＋ Listede olmayan kart"}</h3>
+    <p class="ipucu" style="margin-top:0">TCGplayer listesinde olmayan baskılar için (Endonezya, Korece, Çince…). Bir kere eklersin, sonra aramada çıkar; koleksiyon, slab ve vitrinde normal kart gibi kullanılır. Fiyatı otomatik gelmez, değerini sen girersin.</p>
+    <div class="foto-sira"><img id="oz-foto-on" src="${o.foto || K.resim("oz-yok")}" alt=""><label class="btn" style="margin:0;text-transform:none;letter-spacing:0;color:inherit;font-size:14px;flex:1">📷 Fotoğraf ekle<input type="file" id="oz-foto" accept="image/*" hidden></label></div>
+    <label>${tip === "sealed" ? "Ürün adı" : "Kart adı"}</label><input id="oz-ad" value="${esc(o.ad)}" placeholder="örn. Pikachu Berkemeja Batik" maxlength="80">
+    <div class="iki-kolon"><div><label>Set / seri</label><input id="oz-set" value="${esc(o.set || "")}" placeholder="örn. SV-P Promo" maxlength="60"></div><div><label>Numara</label><input id="oz-no" value="${esc(o.numara || "")}" placeholder="örn. 190/SV-P" maxlength="20"></div></div>
+    <label>Dil / baskı</label><select id="oz-dil">${OZEL_DILLER.map(d => `<option ${d === o.dil ? "selected" : ""}>${d}</option>`).join("")}</select>
+    <label>Tahmini değer ($, isteğe bağlı)</label><input id="oz-deger" inputmode="decimal" value="${esc(o.deger ?? "")}" placeholder="örn. 25 — Collectr'a bakıp yaz">
+    <label>Collectr linki (isteğe bağlı)</label><input id="oz-collectr" value="${esc(o.collectr || "")}" placeholder="https://app.getcollectr.com/…" autocapitalize="off">
+    <button class="btn ana tam" id="oz-kaydet">${id ? "Kaydet" : "Ekle ve devam et"}</button>`, kok => {
+    let foto = o.foto || null;
+    $("#oz-foto", kok).addEventListener("change", async e => { const f = e.target.files[0]; if (!f) return; foto = await fotoKucult(f); $("#oz-foto-on", kok).src = foto; });
+    $("#oz-kaydet", kok).addEventListener("click", () => {
+      const ad = $("#oz-ad", kok).value.trim(); if (!ad) return bildir("Adını yaz");
+      const cl = $("#oz-collectr", kok).value.trim();
+      if (cl && !/^https:\/\/(app\.|www\.)?getcollectr\.com\//i.test(cl)) return bildir("Collectr linki https://app.getcollectr.com/… ile başlamalı");
+      const dg = sayi($("#oz-deger", kok).value);
+      const d = { ad, set: $("#oz-set", kok).value.trim(), numara: $("#oz-no", kok).value.trim(), dil: $("#oz-dil", kok).value, collectr: cl, deger: dg != null && !isNaN(dg) ? dg : "", foto, tip: o.tip || tip };
+      let yeniId = id;
+      if (id) V.ozelUrunGuncelle(id, d); else yeniId = V.ozelUrunEkle(d).id;
+      K.ozelYukle(V.veri().ozelUrunler);
+      bildir(id ? "Kart bilgisi güncellendi" : "Eklendi ✓ Şimdi kendi bilgilerini gir");
+      if (sonra) sonra(K.urun(yeniId)); else { sheetKapat(); ciz(); }
+    });
   });
 }
 const paraSecHtml = (ad, p) => `<div class="para-sec" data-para="${ad}"><button type="button" data-p="USD" class="${p === "USD" ? "aktif" : ""}">$ Dolar</button><button type="button" data-p="TRY" class="${p === "TRY" ? "aktif" : ""}">₺ TL</button></div>`;
@@ -768,11 +801,11 @@ function kartDetay(id) {
     <div class="satir-bilgi"><span>Raw kart fiyatı (TCGplayer)</span><b>${fUSD(u.piyasa)}</b></div>
     ${k.durum !== "satildi" ? gradedButon(k.urunId, k.slab, "d") : ""}
     ${k.durum !== "satildi" ? `<div class="deger-guncelle"><input id="d-deger" inputmode="decimal" placeholder="Yeni değer ($)"><button class="btn ana" id="d-deger-kaydet">Değeri güncelle</button></div>` : ""}`
-    : `<div class="satir-bilgi"><span>Güncel piyasa (TCGplayer)</span><b>${fUSD(h.piyasaUSD)} ≈ ${fTL(h.piyasaUSD * guncelKur())}</b></div>`}
+    : `<div class="satir-bilgi"><span>${u?.ozel ? "Değer (senin girdiğin)" : "Güncel piyasa (TCGplayer)"}</span><b>${fUSD(h.piyasaUSD)} ≈ ${fTL(h.piyasaUSD * guncelKur())}</b></div>`}
     ${s ? `<div class="satir-bilgi"><span>Satış</span><b>${s.para === "USD" ? fUSD(s.fiyat) + " ≈ " : ""}${fP(h.satisTL)} • ${esc(s.tarih)}</b></div><div class="satir-bilgi"><span>Nereye</span><b>${esc(s.yer || "—")}</b></div>` : ""}
     <div class="satir-bilgi"><span>${k.durum === "satildi" ? "Kâr / zarar" : "Kâğıt üzerinde kâr"}</span><b>${karHtml(h.karTL)}</b></div>
     ${k.not ? `<div class="satir-bilgi"><span>Not</span><b>${esc(k.not)}</b></div>` : ""}
-    <div class="btn-sira">${slabMi(k) ? `<a class="btn" href="${ebayLink(u, k)}" target="_blank" rel="noopener">eBay satılanlar ↗</a>` : ""}<a class="btn" href="${K.pcLink(u)}" target="_blank" rel="noopener">PriceCharting ↗</a><a class="btn" href="${K.collectrLink(u)}" target="_blank" rel="noopener">Collectr ↗</a><a class="btn" href="${K.tcgLink(k.urunId)}" target="_blank" rel="noopener">TCGplayer ↗</a></div>
+    <div class="btn-sira">${slabMi(k) ? `<a class="btn" href="${ebayLink(u, k)}" target="_blank" rel="noopener">eBay satılanlar ↗</a>` : ""}<a class="btn" href="${K.pcLink(u)}" target="_blank" rel="noopener">PriceCharting ↗</a><a class="btn" href="${K.collectrLink(u)}" target="_blank" rel="noopener">Collectr ↗</a>${K.ozelMi(k.urunId) ? `<button class="btn" type="button" data-ozel-duz="${esc(k.urunId)}">✎ Kart bilgisi</button>` : `<a class="btn" href="${K.tcgLink(k.urunId)}" target="_blank" rel="noopener">TCGplayer ↗</a>`}</div>
     <div class="btn-sira">${k.durum === "satildi" ? `<button class="btn" id="d-geri">Satışı geri al</button>` : `<button class="btn ana" id="d-sat">💸 Sattım</button>`}<button class="btn" id="d-duzenle">Düzenle</button></div>
     <button class="btn tam" id="d-vitrin">⌂ Vitrine koy</button><button class="btn tehlike tam" id="d-sil">Sil</button>`, kok => {
     $("#d-duzenle", kok).addEventListener("click", () => kartForm(k.id));
@@ -838,7 +871,7 @@ function sealedDetay(id) {
     <div class="satir-bilgi"><span>Satıştan dönen</span><b>${fP(h.satisTL)}</b></div>
     ${(s.satislar || []).map(x => `<div class="satir-bilgi"><span>• ${esc(x.tarih)} ${esc(x.yer || "")}</span><b>${x.adet} adet • ${x.para === "USD" ? fUSD(x.fiyat) : fTL(x.fiyat)}</b></div>`).join("")}
     <div class="btn-sira"><button class="btn ana" id="d-ac" ${h.kalan ? "" : "disabled"}>✂ 1 tane açtım</button><button class="btn" id="d-sat" ${h.kalan ? "" : "disabled"}>💸 Sattım</button></div>
-    <div class="btn-sira"><button class="btn" id="d-geri" ${h.acilan ? "" : "disabled"}>Açmayı geri al</button><button class="btn" id="d-duzenle">Düzenle</button><a class="btn" href="${K.tcgLink(s.urunId)}" target="_blank" rel="noopener">TCGplayer ↗</a></div>
+    <div class="btn-sira"><button class="btn" id="d-geri" ${h.acilan ? "" : "disabled"}>Açmayı geri al</button><button class="btn" id="d-duzenle">Düzenle</button>${K.ozelMi(s.urunId) ? `<button class="btn" type="button" data-ozel-duz="${esc(s.urunId)}">✎ Ürün bilgisi</button>` : `<a class="btn" href="${K.tcgLink(s.urunId)}" target="_blank" rel="noopener">TCGplayer ↗</a>`}</div>
     <button class="btn tam" id="d-vitrin">⌂ Vitrine koy</button><button class="btn tehlike tam" id="d-sil">Sil</button>`, kok => {
     $("#d-ac", kok).addEventListener("click", () => { V.sealedGuncelle(s.id, { acilan: h.acilan + 1 }); sealedDetay(s.id); ciz(); bildir("Hayırlı olsun, bol şans! 🍀"); });
     $("#d-geri", kok).addEventListener("click", () => { V.sealedGuncelle(s.id, { acilan: Math.max(0, h.acilan - 1) }); sealedDetay(s.id); ciz(); });
@@ -1246,6 +1279,7 @@ function magazaForm(id) {
 
 // ---------- SLAB FİYATLARI (otomatik, eBay satışları)
 function gradedButon(urunId, slab, onek) {
+  if (K.ozelMi(urunId)) return "";
   return `<button type="button" class="btn tam graded-btn" data-graded="${urunId}" data-dil="${dilOf(urunId)}" data-onek="${onek}" ${slab ? `data-sirket="${esc(slab.sirket)}" data-not="${esc(slab.not)}"` : ""}>💲 Graded fiyatları bul (PSA, CGC, BGS, ACE…)</button><div class="graded-sonuc" id="${onek}-graded-sonuc"></div>`;
 }
 const notEsit = (a, b) => parseFloat(a) === parseFloat(b) && /Black|Pristine/.test(a) === /Black|Pristine/.test(b);
@@ -1313,9 +1347,12 @@ document.addEventListener("click", async e => {
   catch (er) { o.textContent = "✗ " + er.message; }
 });
 
+// katalog dışı kart/ürün bilgisini düzenle
+document.addEventListener("click", e => { const b = e.target.closest("[data-ozel-duz]"); if (b) ozelUrunForm("kart", "", null, b.dataset.ozelDuz); });
+
 // ---------- başlat
 (async function () {
-  V.yukle(); V.degisince(() => { B.bulutaYaz(V.veri()); vitrinYayinla().catch(e => console.warn("vitrin yayını", e)); });
+  V.yukle(); K.ozelYukle(V.veri().ozelUrunler); V.degisince(() => { K.ozelYukle(V.veri().ozelUrunler); B.bulutaYaz(V.veri()); vitrinYayinla().catch(e => console.warn("vitrin yayını", e)); });
   document.body.classList.toggle("vitrin-modu", vitrinKilit);
   B.durumDegisince(() => { if (aktifSayfa === "ayarlar") ciz(); });
   try { if (await B.bulutBaslat()) await senkronBasla(); } catch (er) { console.warn("bulut", er); }
