@@ -624,7 +624,7 @@ async function guncellemeyiZorla() {
   try { const r = await navigator.serviceWorker?.getRegistrations(); for (const x of r || []) await x.unregister(); for (const k of await caches.keys()) if (k !== "hugolizm-resim") await caches.delete(k); } catch {}
   location.reload();
 }
-const SURUM = "v38 • 19 Aralık 2026";
+const SURUM = "v39 • 19 Aralık 2026";
 
 // ---------- ekleme akışı
 $("#fab").addEventListener("click", () => ekleAc());
@@ -634,6 +634,7 @@ function ekleAc(tip = "kart", onSorgu = "", mod = "kayit") {
     <div class="para-sec" id="tip-sec"><button data-tip="kart" class="${tip === "kart" ? "aktif" : ""}">🃏 Tekli kart</button>${mod === "istek" ? "" : `<button data-tip="slab" class="${tip === "slab" ? "aktif" : ""}">🏆 Slab</button>`}<button data-tip="sealed" class="${tip === "sealed" ? "aktif" : ""}">📦 Kapalı ürün</button></div>
     <div class="chip-sira" id="dil-sec" style="margin-top:10px"><button class="chip aktif" data-dil="hepsi">Tüm diller</button><button class="chip" data-dil="EN">İngilizce</button><button class="chip" data-dil="JP">Japonca</button><button class="chip" data-dil="DIGER">🌏 Diğer diller</button></div>
     <div class="arama" style="margin-top:12px"><input id="katalog-ara" placeholder="${tip !== "sealed" ? "örn. 151 charizard ex 199" : "örn. prismatic elite trainer box"}" value="${esc(onSorgu)}" autocomplete="off"><button class="mik" id="mik" title="Sesle söyle">🎤</button></div>
+    ${mod === "kayit" ? `<button class="btn tam set-coklu-btn" id="set-coklu">📚 Setten çoklu seç (bir seriden birden fazla kart)</button>` : ""}
     <label class="btn tam tara-btn" id="tara-lbl" style="margin-top:10px;text-transform:none;letter-spacing:0;color:inherit;font-size:15px">📷 Kartı kamerayla tara (beta)<input type="file" id="tara-dosya" accept="image/*" capture="environment" hidden></label>
     <p class="ipucu" id="ses-ipucu">${sesVar() ? "🎤 Mikrofona bas ve söyle: “151 Charizard ex 199, 85 dolara aldım”" : "İpucu: klavyedeki mikrofonla da yazdırabilirsin."}</p>
     <div id="sonuclar" class="sonuc-grid"></div>
@@ -680,6 +681,7 @@ function ekleAc(tip = "kart", onSorgu = "", mod = "kayit") {
       const b = e.target.closest("[data-sec]"); if (!b) return;
       secIsle(K.urun(b.dataset.sec));
     });
+    $("#set-coklu", kok)?.addEventListener("click", () => setCokluSec());
     $("#ozel-ekle", kok).addEventListener("click", () => ozelUrunForm(aktifTip === "sealed" ? "sealed" : "kart", $("#katalog-ara", kok).value.trim(), u => secIsle(u)));
     function secIsle(u) {
       if (mod === "istek") return istekForm(null, u);
@@ -697,6 +699,74 @@ function ekleAc(tip = "kart", onSorgu = "", mod = "kayit") {
       });
     }
     if (onSorgu) ara(); else setTimeout(() => $("#katalog-ara", kok).focus(), 250);
+  });
+}
+// ---------- setten çoklu kart ekleme
+function setCokluSec() {
+  sheetAc(`<h3>📚 Setten çoklu ekle</h3>
+    <div class="arama"><input id="sc-ara" placeholder="Set adı yaz: örn. 151, aura seeker, prismatic" autocomplete="off"></div>
+    <div id="sc-sonuc" style="margin-top:10px"></div>`, kok => {
+    const ara = () => {
+      const q = $("#sc-ara", kok).value.trim(), r = q ? K.grupAra(q, 25) : [];
+      $("#sc-sonuc", kok).innerHTML = r.map(g => `<button class="liste-satir" data-sc-set="${g.id}"><div class="orta"><b>${g.dil === "JP" ? "🇯🇵 " : ""}${esc(g.ad)}</b><span>${esc(g.kisa || "")} • ${esc(g.tarih || "")} • ${K.setGirisleri(g.id).length} kart (versiyonlarıyla)</span></div><span class="ok">›</span></button>`).join("") || (q ? `<p class="ipucu">Set bulunamadı.</p>` : "");
+    };
+    $("#sc-ara", kok).addEventListener("input", ara); setTimeout(() => $("#sc-ara", kok).focus(), 250);
+    $("#sc-sonuc", kok).addEventListener("click", e => { const b = e.target.closest("[data-sc-set]"); if (b) setCokluKartlar(Number(b.dataset.scSet)); });
+  });
+}
+function setCokluKartlar(gid, secili = new Map()) {
+  const g = K.grup(gid), tum = K.setGirisleri(gid);
+  sheetAc(`<h3>${g?.dil === "JP" ? "🇯🇵 " : ""}${esc(g?.ad || "Set")}</h3>
+    <p class="ipucu" style="margin-top:0">Eklemek istediğin kartlara dokun. Aynı karttan birden fazla varsa seçili karttaki + ile adedi artır.</p>
+    <div class="arama"><input id="sc-filtre" placeholder="Bu sette ara: isim ya da numara" autocomplete="off"></div>
+    <div class="sonuc-grid sc-grid" id="sc-kartlar"></div>
+    <div class="sc-alt"><button class="btn" id="sc-temizle">Seçimi temizle</button><button class="btn ana" id="sc-devam" disabled>Devam</button></div>`, kok => {
+    const ciz_ = () => {
+      const f = $("#sc-filtre", kok).value.trim().toLocaleLowerCase("tr");
+      const l = f ? tum.filter(x => `${x.u.ad} ${x.u.numara} ${x.ad}`.toLocaleLowerCase("tr").includes(f)) : tum;
+      $("#sc-kartlar", kok).innerHTML = l.map(x => { const n = secili.get(x.anahtar) || 0; return `<button class="sonuc ${n ? "sc-secili" : ""}" data-sc="${esc(x.anahtar)}"><img ${RS(x.u.id)} loading="lazy" alt="">${n ? `<span class="sc-rozet">${n > 1 ? "×" + n : "✓"}</span><span class="sc-arti" data-sc-arti="${esc(x.anahtar)}">+</span>` : ""}<div><b>${esc(kartAdKisa(x.u.ad))}</b>${esc(x.u.numara || "")}${x.ad ? " • " + esc(x.ad) : ""}<br><em>${x.fiyat != null ? fUSD(x.fiyat) : "fiyat yok"}</em></div></button>`; }).join("");
+      const adet = [...secili.values()].reduce((t, n) => t + n, 0);
+      $("#sc-devam", kok).disabled = !adet; $("#sc-devam", kok).textContent = adet ? `Devam (${adet} kart)` : "Devam";
+    };
+    ciz_();
+    $("#sc-filtre", kok).addEventListener("input", ciz_);
+    $("#sc-kartlar", kok).addEventListener("click", e => {
+      const a = e.target.closest("[data-sc-arti]"); if (a) { e.stopPropagation(); secili.set(a.dataset.scArti, (secili.get(a.dataset.scArti) || 0) + 1); return ciz_(); }
+      const b = e.target.closest("[data-sc]"); if (!b) return;
+      if (secili.has(b.dataset.sc)) secili.delete(b.dataset.sc); else secili.set(b.dataset.sc, 1); ciz_();
+    });
+    $("#sc-temizle", kok).addEventListener("click", () => { secili.clear(); ciz_(); });
+    $("#sc-devam", kok).addEventListener("click", () => setCokluForm(gid, secili));
+  });
+}
+function setCokluForm(gid, secili) {
+  const tum = new Map(K.setGirisleri(gid).map(x => [x.anahtar, x])), d = V.veri();
+  const l = [...secili.entries()].map(([a, n]) => ({ ...tum.get(a), adet: n })).filter(x => x.u);
+  const adet = l.reduce((t, x) => t + x.adet, 0), piyasa = l.reduce((t, x) => t + (x.fiyat || 0) * x.adet, 0);
+  sheetAc(`<h3>${adet} kartı ekle</h3>
+    <div class="sc-ozet">${l.slice(0, 12).map(x => `<img ${RS(x.u.id)} alt="">`).join("")}${l.length > 12 ? `<span>+${l.length - 12}</span>` : ""}</div>
+    <p class="ipucu">Toplam piyasa değeri: <b>${fUSD(piyasa)}</b> ≈ ${fTL(piyasa * guncelKur())}</p>
+    <label>Portföy</label><select id="sc-pf">${portfoyler().map(x => `<option ${(PF !== "hepsi" ? PF : portfoyler()[0]) === x ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>
+    <label>Toplam ne ödedin? (isteğe bağlı)</label><input id="sc-fiyat" inputmode="decimal" placeholder="Boş bırakırsan maliyeti bilinmiyor olarak eklenir">
+    ${paraSecHtml("sc", "TRY")}
+    <p class="ipucu">Toplam tutar, kartların piyasa değerine göre orantılı bölünür. Sonradan her kartı tek tek düzenleyebilirsin.</p>
+    <div class="iki"><div><label>Alış tarihi</label><input id="sc-tarih" type="date" value="${bugun()}"></div><div><label>Konum</label><select id="sc-konum">${d.ayar.konumlar.map(x => `<option>${esc(x)}</option>`).join("")}</select></div></div>
+    <div class="iki"><div><label>Kondisyon</label><select id="sc-kond">${["Raw (NM)", "Raw (LP)", "Raw (MP)", "Raw (HP)", "Raw (DMG)", "Diğer"].map(x => `<option>${x}</option>`).join("")}</select></div><div><label>Nereden alındı</label><input id="sc-yer" placeholder="örn. booster, takas, mağaza"></div></div>
+    <button class="btn ana tam" id="sc-kaydet">${adet} kartı ekle</button>
+    <button class="btn tam" id="sc-geri" style="margin-top:8px">‹ Seçime dön</button>`, kok => {
+    paraBagla(kok);
+    $("#sc-geri", kok).addEventListener("click", () => setCokluKartlar(gid, secili));
+    $("#sc-kaydet", kok).addEventListener("click", () => {
+      const toplam = sayi($("#sc-fiyat", kok).value), bilinmiyor = toplam == null || isNaN(toplam), para = paraOku(kok, "sc");
+      const agirlik = piyasa > 0 ? x => (x.fiyat || 0) / piyasa : () => 1 / adet;
+      for (const x of l) {
+        const birim = bilinmiyor ? null : Math.round(toplam * agirlik(x) * 100) / 100;
+        V.kartEkle({ urunId: x.u.id, ad: x.u.ad, set: x.u.set, varyant: x.kod, slab: null, degerGecmis: [], foto: null, maliyetYok: bilinmiyor, portfoy: $("#sc-pf", kok).value,
+          alisFiyat: bilinmiyor ? null : birim, alisPara: para, alisKur: guncelKur(), adet: x.adet, alisTarih: $("#sc-tarih", kok).value, konum: $("#sc-konum", kok).value,
+          kondisyon: $("#sc-kond", kok).value, alisYeri: $("#sc-yer", kok).value.trim(), elleDeger: null, not: "" });
+      }
+      sheetKapat(); aktifSayfa = "kartlar"; ciz(); window.scrollTo(0, 0); bildir(`${adet} kart eklendi ✓`);
+    });
   });
 }
 const OZEL_DILLER = ["Endonezya", "Korece", "Çince (Geleneksel)", "Çince (Basitleştirilmiş)", "Tayca", "Almanca", "Fransızca", "İtalyanca", "İspanyolca", "Portekizce", "İngilizce", "Japonca", "Diğer"];

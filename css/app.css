@@ -482,3 +482,16 @@ body.vitrin-modu:has(.sepet-bar:not(.gizli)) { padding-bottom: 90px; }
 /* v38 katalog dışı kart */
 .ozel-ekle-btn { margin-top: 14px; border-style: dashed; text-transform: none; letter-spacing: 0; font-size: 14px; }
 .iki-kolon { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+/* v39 setten çoklu ekleme */
+.set-coklu-btn { margin-top: 10px; text-transform: none; letter-spacing: 0; font-size: 15px; }
+.sc-grid { margin-top: 10px; padding-bottom: 70px; }
+.sc-grid .sonuc { position: relative; }
+.sc-grid .sonuc.sc-secili { border-color: var(--yesil); box-shadow: 0 0 0 2px var(--yesil) inset; }
+.sc-rozet { position: absolute; top: 6px; left: 6px; min-width: 26px; height: 26px; padding: 0 6px; border-radius: 13px; background: var(--yesil); color: #000; font-weight: 800; font-size: 14px; display: grid; place-items: center; }
+.sc-arti { position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; border-radius: 50%; background: #fff; color: #000; font-weight: 800; font-size: 20px; display: grid; place-items: center; }
+.sc-alt { position: sticky; bottom: 0; display: flex; gap: 10px; padding: 10px 0 4px; background: linear-gradient(transparent, var(--kart) 30%); }
+.sc-alt .btn { flex: 1; margin: 0; }
+.sc-ozet { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 6px; }
+.sc-ozet img { width: 38px; height: 53px; object-fit: contain; border-radius: 4px; }
+.sc-ozet span { color: var(--soluk); font-size: 13px; }
