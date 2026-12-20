@@ -3,7 +3,7 @@
 //        data/groups.json { grupId: [ad, kisaltma, yayinTarihi] }
 import { writeFileSync, mkdirSync } from "node:fs";
 import { yaz as gecmisYaz, temizle as gecmisTemizle } from "./gecmis.mjs";
-const KATEGORI = [[3, "EN"], [85, "JP"]]; // TCGplayer: Pokemon (English) + Pokemon Japan
+const KATEGORI = [[3, "EN", "pk"], [85, "JP", "pk"], [68, "EN", "op"]]; // TCGplayer: Pokemon (English) + Pokemon Japan + One Piece Card Game
 const UA = { headers: { "User-Agent": "hugolizm-panel/1.0" } };
 async function al(url, deneme = 6) {
   for (let i = 0; i < deneme; i++) {
@@ -15,10 +15,10 @@ async function al(url, deneme = 6) {
 const VKOD = { "Normal": "N", "Holofoil": "H", "Reverse Holofoil": "R", "1st Edition": "1", "1st Edition Holofoil": "1H", "1st Edition Normal": "1N", "Unlimited": "U", "Unlimited Holofoil": "UH" };
 const G = {}, index = [];
 let n = 0, toplamGrup = 0;
-for (const [CAT, DIL] of KATEGORI) {
+for (const [CAT, DIL, OYUN] of KATEGORI) {
 const gruplar = (await al(`https://tcgcsv.com/tcgplayer/${CAT}/groups`)).results; toplamGrup += gruplar.length;
 for (const g of gruplar) {
-  G[g.groupId] = [g.name, g.abbreviation || "", (g.publishedOn || "").slice(0, 10), DIL];
+  G[g.groupId] = [g.name, g.abbreviation || "", (g.publishedOn || "").slice(0, 10), DIL, OYUN];
   const [urunler, fiyatlar] = await Promise.all([al(`https://tcgcsv.com/tcgplayer/${CAT}/${g.groupId}/products`), al(`https://tcgcsv.com/tcgplayer/${CAT}/${g.groupId}/prices`)]);
   const fy = {};
   for (const f of fiyatlar.results) {

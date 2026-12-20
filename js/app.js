@@ -19,7 +19,7 @@ try { const k = JSON.parse(localStorage.getItem("hugolizm-filtre") || "{}"); for
 const filtreKaydet = () => localStorage.setItem("hugolizm-filtre", JSON.stringify(Object.fromEntries(KALICI.map(a => [a, filtre[a]]))));
 // ---------- dil filtresi (İngilizce / Japonca) — her listede ortak
 const dilOf = urunId => K.urun(urunId)?.dil || "EN";
-const dilUyar = urunId => filtre.dil === "hepsi" || dilOf(urunId) === filtre.dil;
+const dilUyar = urunId => K.oyun() === "op" || filtre.dil === "hepsi" || dilOf(urunId) === filtre.dil;
 const DIL_AD = { hepsi: "Tüm diller", EN: "🇬🇧 İngilizce", JP: "🇯🇵 Japonca" };
 // ---------- sıralama: seçenek = [anahtar, etiket, değer-fonksiyonu, yön(1 artan, -1 azalan)]
 function sirala(liste, alan, secenekler) {
@@ -33,7 +33,7 @@ function sirala(liste, alan, secenekler) {
   }).map(o => o.x);
 }
 function aracBar(alan, secenekler, dilYok = false) {
-  const dil = dilYok ? "" : `<div class="chip-sira">${Object.entries(DIL_AD).map(([d, ad]) => `<button class="chip ${filtre.dil === d ? "aktif" : ""}" data-filtre="dil" data-deger="${d}">${ad}</button>`).join("")}</div>`;
+  const dil = dilYok || K.oyun() === "op" ? "" : `<div class="chip-sira">${Object.entries(DIL_AD).map(([d, ad]) => `<button class="chip ${filtre.dil === d ? "aktif" : ""}" data-filtre="dil" data-deger="${d}">${ad}</button>`).join("")}</div>`;
   const sira = secenekler ? `<label class="sira-kutu"><span>↕ Sırala</span><select data-sira="${alan}">${secenekler.map(([k, ad]) => `<option value="${k}" ${filtre[alan] === k ? "selected" : ""}>${ad}</option>`).join("")}</select></label>` : "";
   return `<div class="arac-bar">${dil}${sira}</div>`;
 }
@@ -70,10 +70,13 @@ let PF = localStorage.getItem("hugolizm-portfoy") || "hepsi";
 const portfoyler = () => (V.veri().ayar.portfoyler?.length ? V.veri().ayar.portfoyler : ["Ana portföy"]);
 const pfAd = x => (x.portfoy && portfoyler().includes(x.portfoy) ? x.portfoy : portfoyler()[0]);
 const pfIcinde = x => PF === "hepsi" || pfAd(x) === PF;
-const tumKartlarF = () => V.veri().kartlar.filter(pfIcinde);
+// Oyun alanı: Pokémon (pk) / One Piece (op). Ürünün oyunu kataloğundan gelir; her liste sadece aktif oyunu gösterir.
+const oyunOf = id => K.urun(id)?.oyun || "pk";
+const oyundaMi = x => oyunOf(x.urunId) === K.oyun();
+const tumKartlarF = () => V.veri().kartlar.filter(x => pfIcinde(x) && oyundaMi(x));
 const kartlarF = () => tumKartlarF().filter(k => !slabMi(k));
 const slablarF = () => tumKartlarF().filter(slabMi);
-const sealedF = () => V.veri().sealed.filter(pfIcinde);
+const sealedF = () => V.veri().sealed.filter(x => pfIcinde(x) && oyundaMi(x));
 // Sekmeye göre portföyler: kartlar sekmesinde sadece kartı olan portföyler, slablarda slabı olanlar, kapalıda kapalı ürünü olanlar.
 // Hiç kaydı olmayan (yeni açılmış) portföyler her yerde görünür; seçili olan da hep görünür.
 function pfSekmeTipi() {
@@ -85,8 +88,8 @@ function pfSekmeTipi() {
 function pfGorunen() {
   const l = portfoyler(), tip = pfSekmeTipi(); if (!tip) return l;
   const d = V.veri(), sayac = {}, ekle = (x, t) => { const p = pfAd(x); (sayac[p] ||= new Set()).add(t); };
-  for (const k of d.kartlar) ekle(k, slabMi(k) ? "slab" : "kart");
-  for (const s of d.sealed) ekle(s, "sealed");
+  for (const k of d.kartlar) if (oyundaMi(k)) ekle(k, slabMi(k) ? "slab" : "kart");
+  for (const s of d.sealed) if (oyundaMi(s)) ekle(s, "sealed");
   return l.filter(p => p === PF || !sayac[p] || sayac[p].has(tip));
 }
 function pfBar() {
@@ -110,7 +113,7 @@ function slabGorsel(k, buyuk = false) {
 }
 // elle girilen slab değerinin tarihçesi: [{ d: "YYYY-MM-DD", v: usd }]
 const gecmisDeger = (g, tarih) => { if (!g?.length) return null; let v = g[0].v; for (const x of g) if (x.d <= tarih) v = x.v; return v; };
-const ebayLink = (u, k) => `https://www.ebay.com/sch/i.html?_nkw=${encodeURIComponent(`pokemon ${kartAdKisa(u.ad)} ${u.numara ? u.numara.split("/")[0] : ""} ${k.slab.sirket === "Diğer" ? "" : k.slab.sirket} ${parseFloat(k.slab.not)}`.replace(/\s+/g, " ").trim())}&LH_Sold=1&LH_Complete=1`;
+const ebayLink = (u, k) => `https://www.ebay.com/sch/i.html?_nkw=${encodeURIComponent(`${u.oyun === "op" ? "one piece" : "pokemon"} ${kartAdKisa(u.ad)} ${u.numara ? u.numara.split("/")[0] : ""} ${k.slab.sirket === "Diğer" ? "" : k.slab.sirket} ${parseFloat(k.slab.not)}`.replace(/\s+/g, " ").trim())}&LH_Sold=1&LH_Complete=1`;
 function kartHesap(k) {
   const u = K.urun(k.urunId);
   const adet = Number(k.adet || 1);
@@ -199,7 +202,7 @@ function masterDurum(m) {
 const MS = [["tamam_az", "Tamamlanma: en çok", x => x.d.yuzde, -1], ["tamam_ar", "Tamamlanma: en az", x => x.d.yuzde, 1], ["eksik_az", "Eksik tutarı: en yüksek", x => x.d.eksikDeger, -1],
   ["eksik_ar", "Eksik tutarı: en düşük", x => x.d.eksikDeger, 1], ["deger", "Sahip olduklarımın değeri", x => x.d.sahipDeger, -1], ["ad", "Set adı (A → Z)", x => (K.grup(x.m.grupId)?.ad || "").toLocaleLowerCase("tr"), 1], ["yeni", "En son başlattığım", x => x.i, 1]];
 function masterListe() {
-  const l = (V.veri().masterler || []).filter(m => filtre.dil === "hepsi" || (K.grup(m.grupId)?.dil || "EN") === filtre.dil);
+  const l = (V.veri().masterler || []).filter(m => (K.grup(m.grupId)?.oyun || "pk") === K.oyun() && (filtre.dil === "hepsi" || (K.grup(m.grupId)?.dil || "EN") === filtre.dil));
   return `
     <div class="bolum-bas"><h2>Master setlerim</h2><button class="btn ana" data-master-yeni="1">＋ Yeni master set</button></div>
     ${aracBar("siraMaster", MS)}
@@ -307,7 +310,7 @@ const istekTipi = () => filtre.istekTip || "kart";
 const IS = [["yeni", "En yeni eklenen", tarihOf, -1], ["eski", "En eski eklenen", tarihOf, 1], ["fiyat_az", "Fiyat: yüksekten düşüğe", istekFiyat, -1], ["fiyat_ar", "Fiyat: düşükten yükseğe", istekFiyat, 1],
   ["hedef", "Hedef fiyata en yakın", x => { const f = istekFiyat(x); return x.hedef && f != null ? f / x.hedef : null; }, 1],
   ["dusen", "Eklediğimden beri en çok düşen", x => { const f = istekFiyat(x); return f != null && x.eklemeFiyat ? f - x.eklemeFiyat : null; }, 1], ["ad", "İsim (A → Z)", x => adOf(x, K.urun(x.urunId)), 1]];
-const istekListe = () => sirala((V.veri().istekler || []).filter(x => (x.tip || "kart") === istekTipi() && dilUyar(x.urunId)), "siraIstek", IS);
+const istekListe = () => sirala((V.veri().istekler || []).filter(x => (x.tip || "kart") === istekTipi() && dilUyar(x.urunId) && oyundaMi(x)), "siraIstek", IS);
 function istekSayfa() {
   const l = istekListe();
   const toplam = l.reduce((t, x) => t + (istekFiyat(x) || 0), 0);
@@ -639,7 +642,7 @@ async function guncellemeyiZorla() {
   try { const r = await navigator.serviceWorker?.getRegistrations(); for (const x of r || []) await x.unregister(); for (const k of await caches.keys()) if (k !== "hugolizm-resim") await caches.delete(k); } catch {}
   location.reload();
 }
-const SURUM = "v40 • 19 Aralık 2026";
+const SURUM = "v41 • 21 Aralık 2026";
 
 // ---------- ekleme akışı
 $("#fab").addEventListener("click", () => ekleAc());
@@ -647,8 +650,8 @@ function ekleAc(tip = "kart", onSorgu = "", mod = "kayit") {
   sheetAc(`
     <h3>${mod === "istek" ? "♡ Wishlist'e ekle" : mod === "vitrin" ? "⌂ Vitrine ekle (katalogdan)" : "Yeni ekle"}</h3>
     <div class="para-sec" id="tip-sec"><button data-tip="kart" class="${tip === "kart" ? "aktif" : ""}">🃏 Tekli kart</button>${mod === "istek" ? "" : `<button data-tip="slab" class="${tip === "slab" ? "aktif" : ""}">🏆 Slab</button>`}<button data-tip="sealed" class="${tip === "sealed" ? "aktif" : ""}">📦 Kapalı ürün</button></div>
-    <div class="chip-sira" id="dil-sec" style="margin-top:10px"><button class="chip aktif" data-dil="hepsi">Tüm diller</button><button class="chip" data-dil="EN">İngilizce</button><button class="chip" data-dil="JP">Japonca</button><button class="chip" data-dil="DIGER">🌏 Diğer diller</button></div>
-    <div class="arama" style="margin-top:12px"><input id="katalog-ara" placeholder="${tip !== "sealed" ? "örn. 151 charizard ex 199" : "örn. prismatic elite trainer box"}" value="${esc(onSorgu)}" autocomplete="off"><button class="mik" id="mik" title="Sesle söyle">🎤</button></div>
+    <div class="chip-sira" id="dil-sec" style="margin-top:10px"><button class="chip aktif" data-dil="hepsi">Tüm diller</button><button class="chip" data-dil="EN">İngilizce</button>${K.oyun() === "pk" ? `<button class="chip" data-dil="JP">Japonca</button>` : ""}<button class="chip" data-dil="DIGER">🌏 Diğer diller</button></div>
+    <div class="arama" style="margin-top:12px"><input id="katalog-ara" placeholder="${K.oyun() === "op" ? (tip !== "sealed" ? "örn. OP01 luffy 024" : "örn. OP-09 booster box") : tip !== "sealed" ? "örn. 151 charizard ex 199" : "örn. prismatic elite trainer box"}" value="${esc(onSorgu)}" autocomplete="off"><button class="mik" id="mik" title="Sesle söyle">🎤</button></div>
     ${mod === "kayit" ? `<button class="btn tam set-coklu-btn" id="set-coklu">📚 Setten çoklu seç (bir seriden birden fazla kart)</button>` : ""}
     <label class="btn tam tara-btn" id="tara-lbl" style="margin-top:10px;text-transform:none;letter-spacing:0;color:inherit;font-size:15px">📷 Kartı kamerayla tara (beta)<input type="file" id="tara-dosya" accept="image/*" capture="environment" hidden></label>
     <p class="ipucu" id="ses-ipucu">${sesVar() ? "🎤 Mikrofona bas ve söyle: “151 Charizard ex 199, 85 dolara aldım”" : "İpucu: klavyedeki mikrofonla da yazdırabilirsin."}</p>
@@ -804,7 +807,7 @@ function ozelUrunForm(tip = "kart", onAd = "", sonra = null, id = null) {
       const cl = $("#oz-collectr", kok).value.trim();
       if (cl && !/^https:\/\/(app\.|www\.)?getcollectr\.com\//i.test(cl)) return bildir("Collectr linki https://app.getcollectr.com/… ile başlamalı");
       const dg = sayi($("#oz-deger", kok).value);
-      const d = { ad, set: $("#oz-set", kok).value.trim(), numara: $("#oz-no", kok).value.trim(), dil: $("#oz-dil", kok).value, collectr: cl, deger: dg != null && !isNaN(dg) ? dg : "", foto, tip: o.tip || tip };
+      const d = { ad, set: $("#oz-set", kok).value.trim(), numara: $("#oz-no", kok).value.trim(), dil: $("#oz-dil", kok).value, collectr: cl, deger: dg != null && !isNaN(dg) ? dg : "", foto, tip: o.tip || tip, oyun: o.oyun || K.oyun() };
       let yeniId = id;
       if (id) V.ozelUrunGuncelle(id, d); else yeniId = V.ozelUrunEkle(d).id;
       K.ozelYukle(V.veri().ozelUrunler);
@@ -1364,7 +1367,7 @@ function magazaForm(id) {
 
 // ---------- SLAB FİYATLARI (otomatik, eBay satışları)
 function gradedButon(urunId, slab, onek) {
-  if (K.ozelMi(urunId)) return "";
+  if (K.ozelMi(urunId) || oyunOf(urunId) !== "pk") return "";
   return `<button type="button" class="btn tam graded-btn" data-graded="${urunId}" data-dil="${dilOf(urunId)}" data-onek="${onek}" ${slab ? `data-sirket="${esc(slab.sirket)}" data-not="${esc(slab.not)}"` : ""}>💲 Graded fiyatları bul (PSA, CGC, BGS, ACE…)</button><div class="graded-sonuc" id="${onek}-graded-sonuc"></div>`;
 }
 const notEsit = (a, b) => parseFloat(a) === parseFloat(b) && /Black|Pristine/.test(a) === /Black|Pristine/.test(b);
@@ -1377,7 +1380,7 @@ async function slabOtoGuncelle(zorla = false) {
   if (!zorla && localStorage.getItem(bugunK) === bugun()) return 0;
   otoCalisiyor = true; let n = 0, hata = 0;
   try {
-    const l = V.veri().kartlar.filter(k => k.slab && k.durum !== "satildi" && /^\d+$/.test(String(k.urunId)) && k.slab.sirket && k.slab.sirket !== "Diğer" && k.degerGecmis?.[k.degerGecmis.length - 1]?.d !== bugun())
+    const l = V.veri().kartlar.filter(k => k.slab && k.durum !== "satildi" && oyunOf(k.urunId) === "pk" && /^\d+$/.test(String(k.urunId)) && k.slab.sirket && k.slab.sirket !== "Diğer" && k.degerGecmis?.[k.degerGecmis.length - 1]?.d !== bugun())
       .sort((a, b) => (a.otoDeger?.d || "").localeCompare(b.otoDeger?.d || "")).slice(0, OTO_SINIR);
     for (const k of l) {
       let r; try { r = await gradedFiyat(k.urunId, dilOf(k.urunId)); } catch (e) { if (++hata >= 3) break; continue; }
@@ -1432,12 +1435,21 @@ document.addEventListener("click", async e => {
   catch (er) { o.textContent = "✗ " + er.message; }
 });
 
+// ---------- oyun alanı değiştirici (sol alt: Poké Ball / hasır şapka)
+function oyunUygula(o, bildirimle = false) {
+  K.oyunAyarla(o); localStorage.setItem("hugolizm-oyun", K.oyun());
+  document.body.classList.toggle("oyun-op", K.oyun() === "op");
+  document.querySelectorAll("#oyun-sec [data-oyun]").forEach(b => b.classList.toggle("aktif", b.dataset.oyun === K.oyun()));
+  if (bildirimle) { if (["vitrinYonet", "magazaListe", "ayarlar"].includes(aktifSayfa)) aktifSayfa = "koleksiyon"; ciz(); window.scrollTo(0, 0); bildir(K.oyun() === "op" ? "🏴‍☠️ One Piece alanı" : "Pokémon alanı"); }
+}
+document.addEventListener("click", e => { const b = e.target.closest("#oyun-sec [data-oyun]"); if (b && b.dataset.oyun !== K.oyun()) oyunUygula(b.dataset.oyun, true); });
+
 // katalog dışı kart/ürün bilgisini düzenle
 document.addEventListener("click", e => { const b = e.target.closest("[data-ozel-duz]"); if (b) ozelUrunForm("kart", "", null, b.dataset.ozelDuz); });
 
 // ---------- başlat
 (async function () {
-  V.yukle(); K.ozelYukle(V.veri().ozelUrunler); V.degisince(() => { K.ozelYukle(V.veri().ozelUrunler); B.bulutaYaz(V.veri()); vitrinYayinla().catch(e => console.warn("vitrin yayını", e)); });
+  V.yukle(); K.ozelYukle(V.veri().ozelUrunler); oyunUygula(localStorage.getItem("hugolizm-oyun") || "pk"); V.degisince(() => { K.ozelYukle(V.veri().ozelUrunler); B.bulutaYaz(V.veri()); vitrinYayinla().catch(e => console.warn("vitrin yayını", e)); });
   document.body.classList.toggle("vitrin-modu", vitrinKilit);
   B.durumDegisince(() => { if (aktifSayfa === "ayarlar") ciz(); });
   try { if (await B.bulutBaslat()) await senkronBasla(); } catch (er) { console.warn("bulut", er); }

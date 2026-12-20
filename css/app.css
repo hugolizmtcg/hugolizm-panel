@@ -495,3 +495,12 @@ body.vitrin-modu:has(.sepet-bar:not(.gizli)) { padding-bottom: 90px; }
 .sc-ozet { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 6px; }
 .sc-ozet img { width: 38px; height: 53px; object-fit: contain; border-radius: 4px; }
 .sc-ozet span { color: var(--soluk); font-size: 13px; }
+
+/* v41 oyun alanı: Pokémon / One Piece */
+.oyun-sec { position: fixed; left: 18px; bottom: calc(var(--alt-h) + env(safe-area-inset-bottom) + 16px); z-index: 6; display: flex; gap: 6px; padding: 6px; border-radius: 40px; background: rgba(20,20,20,.92); border: 1px solid var(--cizgi); box-shadow: 0 8px 24px rgba(0,0,0,.6); backdrop-filter: blur(8px); }
+.oyun-sec button { width: 46px; height: 46px; border-radius: 50%; border: 2px solid transparent; background: transparent; padding: 5px; opacity: .45; filter: grayscale(.7); transition: opacity .15s, filter .15s, border-color .15s; }
+.oyun-sec button svg { width: 100%; height: 100%; display: block; }
+.oyun-sec button.aktif { opacity: 1; filter: none; border-color: #fff; background: rgba(255,255,255,.08); }
+body.vitrin-modu .oyun-sec { display: none !important; }
+body.oyun-op .ust-yazi b::after { content: " • One Piece"; color: var(--soluk); font-weight: 600; font-size: .8em; }
+body.oyun-op #tara-lbl { display: none !important; }
