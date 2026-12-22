@@ -84,7 +84,7 @@ h2 { font-size: 20px; margin: 18px 2px 10px; }
 
 .perde { position: fixed; inset: 0; background: rgba(0,0,0,.65); z-index: 20; display: flex; align-items: flex-end; justify-content: center; }
 .perde.gizli { display: none; }
-.sayfa-alt { background: #121212; border: 1px solid var(--cizgi); border-bottom: 0; width: 100%; max-width: 640px; max-height: 92vh; overflow-y: auto; border-radius: 22px 22px 0 0; padding: 10px 16px calc(24px + env(safe-area-inset-bottom)); animation: yuksel .22s ease-out; }
+.sayfa-alt { background: #121212; border: 1px solid var(--cizgi); border-bottom: 0; width: 100%; max-width: 640px; max-height: 92vh; overflow-y: auto; border-radius: 22px 22px 0 0; padding: 10px 16px calc(24px + env(safe-area-inset-bottom)); animation: yuksel .22s ease-out; scrollbar-width: thin; scrollbar-color: #3a3a3a transparent; }
 @keyframes yuksel { from { transform: translateY(40px); opacity: .3; } }
 .tutamak { width: 44px; height: 5px; background: #444; border-radius: 9px; margin: 4px auto 12px; }
 .sayfa-alt h3 { margin: 4px 0 12px; font-size: 20px; }
@@ -376,7 +376,7 @@ table.degisim td:first-child { font-weight: 800; }
 .v-urun.satildi .v-fiyat .v-usd { color: var(--soluk); }
 
 /* v24: piyasa çarpanı */
-.carpan-sira { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 0 2px; scrollbar-width: none; }
+.carpan-sira { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 6px; align-items: center; padding: 8px 0 2px; scrollbar-width: none; }
 .carpan-sira > span { flex: none; font-size: 12px; color: var(--soluk); }
 .carpan-sira .chip { padding: 7px 11px; font-size: 13px; font-weight: 700; }
 .carpan-sira .chip.aktif { background: #fff; color: #000; border-color: #fff; }
@@ -393,6 +393,23 @@ table.degisim td:first-child { font-weight: 800; }
 #ks-tip small { opacity: .6; font-weight: 600; }
 #ks-tip button:disabled { opacity: .35; }
 .liste-satir .orta span + span { font-size: 11px; opacity: .8; }
+.ks-ust { position: sticky; top: -10px; z-index: 4; background: #121212; margin: -10px -16px 0; padding: 10px 16px 8px; border-bottom: 1px solid var(--cizgi); }
+.ks-ust h3 { margin: 6px 0 10px; }
+.ks-tip button { padding: 9px 6px; font-size: 14px; }
+.ks-arama { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
+.ks-arama input { flex: 1; min-width: 0; margin: 0; }
+.ks-arama .chip { padding: 11px 14px; white-space: nowrap; }
+.ks-filtre[hidden] { display: none; }
+.ks-filtre .ks-gizle { grid-column: 1 / -1; margin: 2px 0 0; font-size: 14px; }
+.ks-mod { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.ks-mod #ks-sayi { flex: 1; font-size: 12.5px; color: var(--soluk); }
+.ks-mod .chip { padding: 7px 12px; font-size: 13px; font-weight: 700; }
+.ks-liste { margin-top: 8px; display: flex; flex-direction: column; gap: 8px; }
+.ks-liste .liste-satir { margin: 0; }
+.carpan-sira.tek { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px; padding: 4px 16px 6px; }
+.tv-para { margin-top: 6px; }
+.tv-para .para-sec button { padding: 9px; font-size: 14px; }
+.ks-ust #tv-ozet { margin: 6px 0 0; font-size: 12px; }
 .ks-coklu-btn { margin-top: 10px; text-transform: none; letter-spacing: 0; font-size: 15px; }
 .liste-satir.ks-coklu { position: relative; padding-left: 44px; }
 .liste-satir.sc-secili { border-color: var(--yesil); box-shadow: 0 0 0 2px var(--yesil) inset; }
@@ -502,7 +519,7 @@ body.vitrin-modu:has(.sepet-bar:not(.gizli)) { padding-bottom: 90px; }
 .sc-grid .sonuc.sc-secili { border-color: var(--yesil); box-shadow: 0 0 0 2px var(--yesil) inset; }
 .sc-rozet { position: absolute; top: 6px; left: 6px; min-width: 26px; height: 26px; padding: 0 6px; border-radius: 13px; background: var(--yesil); color: #000; font-weight: 800; font-size: 14px; display: grid; place-items: center; }
 .sc-arti { position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; border-radius: 50%; background: #fff; color: #000; font-weight: 800; font-size: 20px; display: grid; place-items: center; }
-.sc-alt { position: sticky; bottom: 0; display: flex; gap: 10px; padding: 10px 0 4px; background: linear-gradient(transparent, var(--kart) 30%); }
+.sc-alt { position: sticky; bottom: calc(-24px - env(safe-area-inset-bottom)); z-index: 4; display: flex; gap: 10px; margin: 10px -16px 0; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); background: #121212; border-top: 1px solid var(--cizgi); }
 .sc-alt .btn { flex: 1; margin: 0; }
 .sc-ozet { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 6px; }
 .sc-ozet img { width: 38px; height: 53px; object-fit: contain; border-radius: 4px; }
