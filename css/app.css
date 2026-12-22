@@ -393,6 +393,18 @@ table.degisim td:first-child { font-weight: 800; }
 #ks-tip small { opacity: .6; font-weight: 600; }
 #ks-tip button:disabled { opacity: .35; }
 .liste-satir .orta span + span { font-size: 11px; opacity: .8; }
+.ks-coklu-btn { margin-top: 10px; text-transform: none; letter-spacing: 0; font-size: 15px; }
+.liste-satir.ks-coklu { position: relative; padding-left: 44px; }
+.liste-satir.sc-secili { border-color: var(--yesil); box-shadow: 0 0 0 2px var(--yesil) inset; }
+.ks-kutu { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; border-radius: 6px; border: 2px solid var(--soluk); display: grid; place-items: center; font-weight: 800; font-size: 15px; color: #000; }
+.sc-secili .ks-kutu { background: var(--yesil); border-color: var(--yesil); }
+.tv-liste { margin: 6px 0 4px; display: grid; gap: 8px; }
+.tv-satir { display: flex; align-items: center; gap: 10px; padding: 8px; border: 1px solid var(--cizgi, #333); border-radius: 12px; }
+.tv-satir .v-mini { width: 44px; height: 62px; flex: none; }
+.tv-satir .orta { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 13px; }
+.tv-satir .orta b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv-satir .orta span { color: var(--soluk); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv-satir input { width: 96px; flex: none; text-align: right; font-weight: 700; }
 .ks-vitrinde { display: block; font-size: 10.5px; font-weight: 800; color: var(--yesil); }
 #ks-liste .liste-satir .orta span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #ks-liste .liste-satir .orta { min-width: 0; flex: 1; }
