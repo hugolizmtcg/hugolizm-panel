@@ -62,6 +62,16 @@ export async function fonksiyon(ad, body) {
 
 // Vitrin linki: sadece vitrin ürünlerinin anlık görüntüsü, herkese açık okunur (tablo: vitrin_yayin)
 export const kullaniciId = () => kullanici?.id || null;
+// Paylaşım linkleri (master eksikleri, portföy): tablo paylasim, herkes sadece id ile okur (rpc paylasim_oku)
+export async function paylasimYaz(id, veri) {
+  if (!sb || !kullanici) throw new Error("Bulut girişi yok");
+  const { error } = await sb.from("paylasim").upsert({ id, user_id: kullanici.id, veri, guncelleme: new Date().toISOString() });
+  if (error) throw new Error(/does not exist|schema cache|relation/i.test(error.message) ? "TABLO_YOK" : error.message);
+}
+export async function paylasimSil(id) {
+  if (!sb || !kullanici) return;
+  await sb.from("paylasim").delete().eq("id", id);
+}
 export async function vitrinYaz(veri) {
   if (!sb || !kullanici) throw new Error("Bulut girişi yok");
   const { error } = await sb.from("vitrin_yayin").upsert({ user_id: kullanici.id, veri, guncelleme: new Date().toISOString() });

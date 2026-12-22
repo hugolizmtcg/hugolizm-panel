@@ -223,7 +223,7 @@ function masterDetay(m) {
   const liste = sirala(mod === "cikarilan" ? d.cikarilan : d.kartlar.filter(g => mod === "hepsi" || (mod === "eksik" ? !d.sahipMi(g) : d.sahipMi(g))), "siraMasterDetay", MD);
   const chip = (v, ad) => `<button class="chip ${mod === v ? "aktif" : ""}" data-filtre="masterMod" data-deger="${v}">${ad}</button>`;
   return `
-    <div class="btn-sira" style="margin-top:6px"><button class="btn" data-master-geri="1">‹ Master setlerim</button><button class="btn tehlike" data-master-sil="${m.id}">🗑 Bu seti sil</button></div>
+    <div class="btn-sira" style="margin-top:6px"><button class="btn" data-master-geri="1">‹ Master setlerim</button><button class="btn tehlike" data-master-sil="${m.id}">🗑 Bu seti sil</button><button class="btn" data-paylas-tur="master" data-paylas-hedef="${m.id}">🔗 Eksiklerimi paylaş</button></div>
     <h2>${g?.dil === "JP" ? "🇯🇵 " : ""}${esc(g?.ad || "")}</h2>
     <div class="istat-grid">
       <div class="istat buyuk"><div class="baslik">İlerleme</div><div class="deger">${d.sahipSay} / ${d.toplam} <span style="font-size:18px;color:#9a9a9a">(%${d.yuzde.toFixed(1)})</span></div><div class="bar buyuk-bar"><i class="ac" style="width:${d.yuzde.toFixed(1)}%"></i></div></div>
@@ -396,6 +396,7 @@ const SAYFALAR = {
     return `
     <div class="para-sec tip-sec">${[["kart", "🃏 Kartlar"], ["slab", "🏆 Slablar"], ["sealed", "📦 Kapalı"]].map(([t, ad]) => `<button data-filtre="kolTip" data-deger="${t}" class="${(filtre.kolTip || "kart") === t ? "aktif" : ""}">${ad}</button>`).join("")}</div>
     ${aracBar(null, null)}
+    <button class="btn tam paylas-btn" data-paylas-tur="portfoy" data-paylas-hedef="${esc(PF)}">🔗 ${PF === "hepsi" ? "Koleksiyonumu" : esc(PF) + " portföyünü"} link olarak paylaş</button>
     <div class="chip-sira">${chip("kolMod", "hepsi", "Hepsi", filtre.kolMod !== "fiyatsiz")}${chip("kolMod", "fiyatsiz", "Uzun vade (fiyatsız)", filtre.kolMod === "fiyatsiz")}</div>
     <div class="istat-grid"><div class="istat buyuk"><div class="baslik">${sealedMi ? "Kapalı ürünlerimin değeri" : slabT ? "Slablarımın değeri" : "Kartlarımın değeri"}${filtre.kolMod === "fiyatsiz" ? " • uzun vade" : ""}${filtre.dil !== "hepsi" ? " • " + DIL_AD[filtre.dil] : ""}</div><div class="deger" data-sayac="${pv(usdDeger)}">${fP(pv(usdDeger))}</div><div class="alt">${fDiger(pv(usdDeger))} • ${adet} ${sealedMi ? "açılmamış ürün" : slabT ? "slab" : "kart"}${degersiz ? ` • ⚠️ ${degersiz} slabın değeri girilmedi` : ""}</div></div></div>
     <h2>Değer nasıl değişti?</h2>
@@ -642,7 +643,7 @@ async function guncellemeyiZorla() {
   try { const r = await navigator.serviceWorker?.getRegistrations(); for (const x of r || []) await x.unregister(); for (const k of await caches.keys()) if (k !== "hugolizm-resim") await caches.delete(k); } catch {}
   location.reload();
 }
-const SURUM = "v41 • 21 Aralık 2026";
+const SURUM = "v42 • 22 Aralık 2026";
 
 // ---------- ekleme akışı
 $("#fab").addEventListener("click", () => ekleAc());
@@ -1435,6 +1436,91 @@ document.addEventListener("click", async e => {
   catch (er) { o.textContent = "✗ " + er.message; }
 });
 
+// ---------- paylaşım linkleri: master eksikleri ve portföyler (alış fiyatları, kâr, notlar ASLA gitmez)
+const paylasimlar = () => V.veri().ayar.paylasimlar || [];
+const rastgeleId = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join("");
+function paylasimLinki(id) {
+  const t = kisaVar() && /^https:\/\/[a-z0-9.-]+\/$/.test(kisaAyar?.taban || "") ? kisaAyar.taban : `${location.origin}${location.pathname.replace(/[^/]*$/, "")}`;
+  return `${t}p.html#${id}`;
+}
+function paylasimAnlik(p) {
+  const kur = guncelKur(), zaman = new Date().toISOString(), dg = p.degerGoster !== false;
+  if (p.tur === "master") {
+    const m = (V.veri().masterler || []).find(x => x.id === p.hedef); if (!m) return null;
+    const g = K.grup(m.grupId), d = masterDurum(m), eksik = d.kartlar.filter(x => !d.sahipMi(x));
+    return { tur: "master", baslik: g?.ad || "Master set", oyun: g?.oyun || "pk", dil: g?.dil || "EN", kur, zaman, sahip: d.sahipSay, toplam: d.toplam, eksikDeger: dg ? d.eksikDeger : null,
+      ogeler: eksik.map(x => ({ ad: kartAdKisa(x.u.ad), no: x.u.numara || "", v: x.ad || "", r: K.resim(x.u.id), f: dg ? x.fiyat ?? null : null })) };
+  }
+  if (p.tur === "portfoy") {
+    const pfUy = x => p.hedef === "hepsi" || pfAd(x) === p.hedef, oyunUy = x => oyunOf(x.urunId) === p.oyun, d = V.veri(), ogeler = [];
+    for (const k of d.kartlar) {
+      if (k.durum === "satildi" || !pfUy(k) || !oyunUy(k)) continue;
+      const u = K.urun(k.urunId) || { ad: k.ad, set: k.set, numara: "" }, sl = slabMi(k);
+      const deger = sl ? (k.elleDeger != null && k.elleDeger !== "" ? Number(k.elleDeger) : null) : k.elleDeger != null && k.elleDeger !== "" ? Number(k.elleDeger) : k.varyant != null ? K.varyantFiyat(u, k.varyant) : u.piyasa ?? null;
+      ogeler.push({ t: sl ? "slab" : "kart", ad: kartAdKisa(u.ad || k.ad), set: u.setKisa || u.set || k.set || "", no: u.numara || "", s: sl ? slabAd(k) : (k.varyant ? K.varyantAdi(k.varyant) : ""), r: k.foto || K.resim(k.urunId), a: Number(k.adet || 1), f: dg ? deger : null });
+    }
+    for (const s of d.sealed) {
+      if (!pfUy(s) || !oyunUy(s)) continue; const h = sealedHesap(s); if (!(h.kalan > 0)) continue;
+      const u = K.urun(s.urunId) || { ad: s.ad, set: s.set };
+      ogeler.push({ t: "sealed", ad: u.ad || s.ad, set: u.setKisa || u.set || "", no: "", s: "", r: s.foto || K.resim(s.urunId), a: h.kalan, f: dg ? (s.elleDeger != null && s.elleDeger !== "" ? Number(s.elleDeger) : u.piyasa ?? null) : null });
+    }
+    ogeler.sort((a, b) => (b.f || 0) - (a.f || 0));
+    return { tur: "portfoy", baslik: p.hedef === "hepsi" ? "Koleksiyon" : p.hedef, oyun: p.oyun, kur, zaman, ogeler };
+  }
+  return null;
+}
+let paylasimZaman = null; const paylasimImza = {};
+function paylasimYayinla(hemen = false, sadece = null) {
+  if (!B.bulutDurum().bagli || !paylasimlar().length) return Promise.resolve();
+  clearTimeout(paylasimZaman);
+  return new Promise((ok, hata) => { paylasimZaman = setTimeout(async () => {
+    try {
+      for (const p of paylasimlar()) {
+        if (sadece && p.id !== sadece) continue;
+        const a = paylasimAnlik(p); if (!a) continue;
+        const imza = JSON.stringify({ ...a, zaman: 0, kur: Math.round(a.kur) });
+        if (!hemen && paylasimImza[p.id] === imza) continue;
+        await B.paylasimYaz(p.id, a); paylasimImza[p.id] = imza;
+      }
+      ok();
+    } catch (e) { console.warn("paylaşım", e); hata(e); }
+  }, hemen ? 0 : 3000); });
+}
+async function paylasimAc(tur, hedef) {
+  if (!B.bulutDurum().bagli) return sheetAc(`<h3>🔗 Paylaşım linki</h3><p class="ipucu" style="margin-top:0">Link için uygulamada buluta giriş yapmış olman gerekiyor (Ayarlar > Bulut senkronu).</p>`);
+  let p = paylasimlar().find(x => x.tur === tur && x.hedef === hedef && x.oyun === K.oyun()), yeni = false;
+  if (!p) { p = { id: rastgeleId(), tur, hedef, oyun: K.oyun(), degerGoster: true }; yeni = true; }
+  const baslik = tur === "master" ? `${K.grup((V.veri().masterler || []).find(x => x.id === hedef)?.grupId)?.ad || "Master set"} • eksiklerim` : hedef === "hepsi" ? "Koleksiyonum" : `${hedef} portföyü`;
+  sheetAc(`<h3>🔗 ${esc(baslik)}</h3><div class="yukleniyor">Link hazırlanıyor…</div>`);
+  if (yeni) V.ayarGuncelle({ paylasimlar: [...paylasimlar(), p] });
+  try { await paylasimYayinla(true, p.id); }
+  catch (e) {
+    if (yeni) V.ayarGuncelle({ paylasimlar: paylasimlar().filter(x => x.id !== p.id) });
+    return sheetAc(`<h3>🔗 Paylaşım linki</h3>${String(e.message).includes("TABLO_YOK") ? `<p class="ipucu" style="margin-top:0">Bir kerelik kurulum gerekiyor: Supabase'de SQL Editor'ü aç, masaüstündeki <b>hugolizm-paylasim-link.sql</b> dosyasının içini yapıştırıp Run de. Sonra tekrar dene.</p>` : `<p class="ipucu" style="margin-top:0;color:#ff8a80">${esc(e.message)}</p>`}`);
+  }
+  const link = paylasimLinki(p.id);
+  sheetAc(`<h3>🔗 ${esc(baslik)}</h3>
+    <p class="ipucu" style="margin-top:0">${tur === "master" ? "Linki açan bu setteki eksik kartlarını görür." : "Linki açan bu portföydeki kartları, slabları ve kapalı ürünleri görür."} Alış fiyatların, kârın, notların ve diğer her şey gizli kalır. Değişiklikler linke kendiliğinden yansır.</p>
+    <label class="kutu-sec"><input type="checkbox" id="pl-deger" ${p.degerGoster !== false ? "checked" : ""}> Piyasa değerlerini göster</label>
+    <textarea id="pl-link" rows="2" readonly style="font-size:13px">${esc(link)}</textarea>
+    <div class="btn-sira"><button class="btn ana" id="pl-kopya">📋 Kopyala</button>${navigator.share ? `<button class="btn" id="pl-paylas">↗ Paylaş</button>` : ""}<a class="btn" href="${esc(link)}" target="_blank" rel="noopener">👁 Aç</a></div>
+    <button class="btn tehlike tam" id="pl-kapat" style="margin-top:14px">Bu linki kapat</button>`, kok => {
+    $("#pl-kopya", kok).addEventListener("click", async () => { try { await navigator.clipboard.writeText(link); } catch { $("#pl-link", kok).select(); document.execCommand("copy"); } bildir("Link kopyalandı ✓"); });
+    $("#pl-paylas", kok)?.addEventListener("click", () => navigator.share({ title: baslik, url: link }).catch(() => { }));
+    $("#pl-deger", kok).addEventListener("change", async e => {
+      V.ayarGuncelle({ paylasimlar: paylasimlar().map(x => x.id === p.id ? { ...x, degerGoster: e.target.checked } : x) });
+      try { await paylasimYayinla(true, p.id); bildir(e.target.checked ? "Değerler gösteriliyor" : "Değerler gizlendi"); } catch { bildir("Güncellenemedi"); }
+    });
+    $("#pl-kapat", kok).addEventListener("click", async () => {
+      if (!confirm("Bu paylaşım linki kapatılsın mı? Linki açanlar artık göremez.")) return;
+      V.ayarGuncelle({ paylasimlar: paylasimlar().filter(x => x.id !== p.id) });
+      try { await B.paylasimSil(p.id); } catch { }
+      sheetKapat(); bildir("Link kapatıldı");
+    });
+  });
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-paylas-tur]"); if (b) paylasimAc(b.dataset.paylasTur, b.dataset.paylasHedef); });
+
 // ---------- oyun alanı değiştirici (sol alt: Poké Ball / hasır şapka)
 function oyunUygula(o, bildirimle = false) {
   K.oyunAyarla(o); localStorage.setItem("hugolizm-oyun", K.oyun());
@@ -1449,7 +1535,7 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-ozel
 
 // ---------- başlat
 (async function () {
-  V.yukle(); K.ozelYukle(V.veri().ozelUrunler); oyunUygula(localStorage.getItem("hugolizm-oyun") || "pk"); V.degisince(() => { K.ozelYukle(V.veri().ozelUrunler); B.bulutaYaz(V.veri()); vitrinYayinla().catch(e => console.warn("vitrin yayını", e)); });
+  V.yukle(); K.ozelYukle(V.veri().ozelUrunler); oyunUygula(localStorage.getItem("hugolizm-oyun") || "pk"); V.degisince(() => { K.ozelYukle(V.veri().ozelUrunler); B.bulutaYaz(V.veri()); paylasimYayinla(); vitrinYayinla().catch(e => console.warn("vitrin yayını", e)); });
   document.body.classList.toggle("vitrin-modu", vitrinKilit);
   B.durumDegisince(() => { if (aktifSayfa === "ayarlar") ciz(); });
   try { if (await B.bulutBaslat()) await senkronBasla(); } catch (er) { console.warn("bulut", er); }
@@ -1460,9 +1546,11 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-ozel
   ciz();
   vitrinYayinla().catch(() => { });
   setTimeout(() => slabOtoGuncelle().catch(e => console.warn("slab oto", e)), 4000);
+  setTimeout(() => paylasimYayinla(), 2500);
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => r.update()).catch(() => {});
     let yenilendi = false; // yeni sürüm devreye girince bir kez yenile
     navigator.serviceWorker.addEventListener("controllerchange", () => { if (!yenilendi) { yenilendi = true; location.reload(); } });
   }
 })();
+

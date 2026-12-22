@@ -504,3 +504,8 @@ body.vitrin-modu:has(.sepet-bar:not(.gizli)) { padding-bottom: 90px; }
 body.vitrin-modu .oyun-sec { display: none !important; }
 body.oyun-op .ust-yazi b::after { content: " • One Piece"; color: var(--soluk); font-weight: 600; font-size: .8em; }
 body.oyun-op #tara-lbl { display: none !important; }
+
+/* v42 paylaşım linkleri */
+.paylas-btn { margin: 4px 0 10px; text-transform: none; letter-spacing: 0; font-size: 14px; border-style: dashed; }
+.kutu-sec { display: flex; align-items: center; gap: 10px; margin: 6px 0 10px; text-transform: none; letter-spacing: 0; font-size: 14px; color: var(--yazi); }
+.kutu-sec input { width: 20px; height: 20px; }

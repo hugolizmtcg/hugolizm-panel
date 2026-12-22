@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0a">
+<meta name="robots" content="noindex">
+<meta property="og:title" content="hugolizm.tcg • Paylaşılan liste">
+<meta property="og:description" content="Master set eksikleri ve koleksiyon listesi">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/app.css">
+<title>Paylaşılan liste</title>
+<style>
+body { padding-bottom: 30px; } main { padding-top: calc(env(safe-area-inset-top) + 10px); }
+.p-ilerleme { margin: 0 0 14px; } .p-ilerleme .bar { height: 10px; border-radius: 6px; background: var(--kart2); overflow: hidden; margin-top: 8px; } .p-ilerleme .bar i { display: block; height: 100%; background: var(--yesil); }
+.p-ust { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; color: var(--soluk); font-size: 14px; } .p-ust b { color: var(--yazi); font-size: 18px; }
+.p-alt-bilgi { display: block; font-size: 12px; color: var(--soluk); margin-top: 2px; }
+.v-urun { cursor: default; }
+</style>
+</head>
+<body class="vitrin-modu">
+<main id="sayfa"><div class="yukleniyor">Liste yükleniyor…</div></main>
+<script>
+// Herkese açık paylaşım sayfası: sadece paylasim tablosundaki o listenin anlık görüntüsünü okur (rpc paylasim_oku).
+// Alış fiyatı, kâr, not gibi bilgiler bu görüntüde hiç yoktur.
+const YER = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 280"><rect width="200" height="280" rx="14" fill="#1e1e1e"/><text x="100" y="150" font-size="60" text-anchor="middle">🃏</text></svg>');
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const usd = n => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: n >= 100 ? 0 : 2 }).format(n);
+const tl0 = new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 0 });
+const resimOk = r => typeof r === "string" && (/^https:\/\/tcgplayer-cdn\.tcgplayer\.com\//.test(r) || /^data:image\/(png|jpeg|webp|gif|svg\+xml)[;,]/.test(r));
+const TIP = { kart: "🃏 Kartlar", slab: "🏆 Slablar", sealed: "📦 Kapalı ürünler" };
+let veri = null, tip = "hepsi";
+function kutu(x) {
+  const r = resimOk(x.r) ? x.r : YER;
+  return `<div class="v-urun ${esc(x.t || "kart")}"><div class="v-gorsel"><img src="${esc(r)}" loading="lazy" alt="" onerror="this.onerror=null;this.src='${YER}'">${x.a > 1 ? `<span class="v-serit">×${x.a}</span>` : ""}</div>
+    <div class="v-bilgi"><b>${esc(x.ad)}</b><span>${esc([x.no, x.v || x.s, x.set].filter(Boolean).join(" • "))}</span>${x.f != null ? `<div class="v-fiyat"><span class="v-usd">${usd(x.f)}</span><span class="v-tl">≈ ${tl0.format(x.f * veri.kur)}</span></div>` : ""}</div></div>`;
+}
+function ciz() {
+  const v = veri, oyun = v.oyun === "op" ? "One Piece" : "Pokémon", tarih = new Date(v.zaman).toLocaleString("tr-TR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+  let govde = "";
+  if (v.tur === "master") {
+    const y = v.toplam ? (100 * v.sahip / v.toplam) : 0;
+    document.title = `${v.baslik} • eksik kartlar`;
+    govde = `<div class="v-bas"><img src="icons/logo.png" alt=""><div><b>${esc(v.baslik)}</b><span>${oyun} master set • eksik kartlar</span></div></div>
+      <div class="p-ilerleme"><div class="p-ust"><span><b>${v.sahip} / ${v.toplam}</b> kart tamam (%${y.toFixed(1)})</span><span>${v.ogeler.length} eksik${v.eksikDeger != null ? ` • ≈ ${usd(v.eksikDeger)}` : ""}</span></div><div class="bar"><i style="width:${y.toFixed(1)}%"></i></div></div>
+      <div class="v-grid">${v.ogeler.map(x => kutu({ ...x, t: "kart" })).join("") || `<div class="v-bos">Bu set tamamlanmış 🎉</div>`}</div>`;
+  } else {
+    const tipler = ["kart", "slab", "sealed"].filter(t => v.ogeler.some(x => x.t === t));
+    if (tip !== "hepsi" && !tipler.includes(tip)) tip = "hepsi";
+    const l = v.ogeler.filter(x => tip === "hepsi" || x.t === tip), adet = l.reduce((t, x) => t + (x.a || 1), 0), deger = l.some(x => x.f != null) ? l.reduce((t, x) => t + (x.f || 0) * (x.a || 1), 0) : null;
+    document.title = `${v.baslik} • koleksiyon`;
+    govde = `<div class="v-bas"><img src="icons/logo.png" alt=""><div><b>${esc(v.baslik)}</b><span>${oyun} koleksiyonu • ${adet} parça${deger != null ? ` • ≈ ${usd(deger)}` : ""}</span></div></div>
+      ${tipler.length > 1 ? `<div class="chip-sira v-chipler"><button class="chip ${tip === "hepsi" ? "aktif" : ""}" data-t="hepsi">Hepsi</button>${tipler.map(t => `<button class="chip ${tip === t ? "aktif" : ""}" data-t="${t}">${TIP[t]}</button>`).join("")}</div>` : ""}
+      <div class="v-grid">${l.map(kutu).join("") || `<div class="v-bos">Bu listede ürün yok.</div>`}</div>`;
+  }
+  $("#sayfa").innerHTML = govde + `<p class="v-alt">hugolizm.tcg panelinden paylaşıldı<span class="p-alt-bilgi">Son güncelleme: ${esc(tarih)}${v.ogeler.some(x => x.f != null) ? " • Fiyatlar TCGplayer piyasa fiyatı ya da sahibinin girdiği değer; TL karşılığı o günün kuruyla" : ""}</span></p>`;
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-t]"); if (b) { tip = b.dataset.t; ciz(); } });
+(async () => {
+  const id = location.hash.slice(1).replace(/[^a-z0-9]/g, "");
+  try {
+    if (id.length < 10) throw new Error("Link eksik ya da hatalı");
+    const c = await (await fetch("vitrin-ayar.json", { cache: "no-cache" })).json();
+    const url = /^[a-z0-9]{20}$/.test(c.p || "") ? `https://${c.p}.supabase.co` : c.s;
+    const r = await fetch(`${new URL(url).origin}/rest/v1/rpc/paylasim_oku`, { method: "POST", headers: { apikey: c.k, Authorization: `Bearer ${c.k}`, "Content-Type": "application/json" }, body: JSON.stringify({ pid: id }) });
+    if (!r.ok) throw new Error("Liste okunamadı");
+    veri = await r.json();
+    if (!veri || !veri.tur) throw new Error("Bu liste bulunamadı ya da kapatılmış");
+    ciz();
+  } catch (e) {
+    $("#sayfa").innerHTML = `<div class="v-bas"><img src="icons/logo.png" alt=""><div><b>Paylaşılan liste</b><span>hugolizm.tcg</span></div></div><div class="v-bos">${esc(e.message)}</div>`;
+  }
+})();
+</script>
+</body>
+</html>
