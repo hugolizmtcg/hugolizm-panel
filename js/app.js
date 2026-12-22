@@ -645,7 +645,7 @@ async function guncellemeyiZorla() {
   try { const r = await navigator.serviceWorker?.getRegistrations(); for (const x of r || []) await x.unregister(); for (const k of await caches.keys()) if (k !== "hugolizm-resim") await caches.delete(k); } catch {}
   location.reload();
 }
-const SURUM = "v46 • 22 Aralık 2026";
+const SURUM = "v47 • 22 Aralık 2026";
 
 // ---------- ekleme akışı
 $("#fab").addEventListener("click", () => ekleAc());
@@ -1513,7 +1513,7 @@ function paylasimLinki(id) {
   return `${t}p.html#${id}`;
 }
 function paylasimAnlik(p) {
-  const kur = guncelKur(), zaman = new Date().toISOString(), dg = p.degerGoster !== false;
+  const kur = guncelKur(), zaman = new Date().toISOString(), dg = p.tur !== "istek" && p.degerGoster !== false; // wishlist'te fiyat hiç gitmez
   if (p.tur === "master") {
     const m = (V.veri().masterler || []).find(x => x.id === p.hedef); if (!m) return null;
     const g = K.grup(m.grupId), d = masterDurum(m), eksik = d.kartlar.filter(x => !d.sahipMi(x));
@@ -1578,14 +1578,14 @@ async function paylasimAc(tur, hedef, tip = null) {
   }
   const link = paylasimLinki(p.id);
   sheetAc(`<h3>🔗 ${esc(baslik)}</h3>
-    <p class="ipucu" style="margin-top:0">${tur === "istek" ? "Linki açan istediğin kartları ve kapalı ürünleri görür; hediye etmek isteyenler için ideal. Hedef fiyatların ve notların gizli kalır." : tur === "master" ? "Linki açan bu setteki eksik kartlarını görür." : tip === "slab" ? "Linki açan slablarını (şirket ve notuyla) görür." : "Linki açan bu portföydeki kartları, slabları ve kapalı ürünleri görür."} Alış fiyatların, kârın, notların ve diğer her şey gizli kalır. Değişiklikler linke kendiliğinden yansır.</p>
-    <label class="kutu-sec"><input type="checkbox" id="pl-deger" ${p.degerGoster !== false ? "checked" : ""}> Piyasa değerlerini göster</label>
+    <p class="ipucu" style="margin-top:0">${tur === "istek" ? "Linki açan istediğin kartları ve kapalı ürünleri görür; hediye etmek isteyenler için ideal. Fiyat gösterilmez; hedef fiyatların ve notların da gizli kalır." : tur === "master" ? "Linki açan bu setteki eksik kartlarını görür." : tip === "slab" ? "Linki açan slablarını (şirket ve notuyla) görür." : "Linki açan bu portföydeki kartları, slabları ve kapalı ürünleri görür."} Alış fiyatların, kârın, notların ve diğer her şey gizli kalır. Değişiklikler linke kendiliğinden yansır.</p>
+    ${tur === "istek" ? "" : `<label class="kutu-sec"><input type="checkbox" id="pl-deger" ${p.degerGoster !== false ? "checked" : ""}> Piyasa değerlerini göster</label>`}
     <textarea id="pl-link" rows="2" readonly style="font-size:13px">${esc(link)}</textarea>
     <div class="btn-sira"><button class="btn ana" id="pl-kopya">📋 Kopyala</button>${navigator.share ? `<button class="btn" id="pl-paylas">↗ Paylaş</button>` : ""}<a class="btn" href="${esc(link)}" target="_blank" rel="noopener">👁 Aç</a></div>
     <button class="btn tehlike tam" id="pl-kapat" style="margin-top:14px">Bu linki kapat</button>`, kok => {
     $("#pl-kopya", kok).addEventListener("click", async () => { try { await navigator.clipboard.writeText(link); } catch { $("#pl-link", kok).select(); document.execCommand("copy"); } bildir("Link kopyalandı ✓"); });
     $("#pl-paylas", kok)?.addEventListener("click", () => navigator.share({ title: baslik, url: link }).catch(() => { }));
-    $("#pl-deger", kok).addEventListener("change", async e => {
+    $("#pl-deger", kok)?.addEventListener("change", async e => {
       V.ayarGuncelle({ paylasimlar: paylasimlar().map(x => x.id === p.id ? { ...x, degerGoster: e.target.checked } : x) });
       try { await paylasimYayinla(true, p.id); bildir(e.target.checked ? "Değerler gösteriliyor" : "Değerler gizlendi"); } catch { bildir("Güncellenemedi"); }
     });

@@ -47,6 +47,7 @@ function ciz() {
       <div class="v-grid">${v.ogeler.map(x => kutu({ ...x, t: "kart" })).join("") || `<div class="v-bos">Bu set tamamlanmış 🎉</div>`}</div>`;
   } else {
     const istek = v.tur === "istek";
+    if (istek) v.ogeler.forEach(x => { x.f = null; });
     const tipler = ["kart", "slab", "sealed"].filter(t => v.ogeler.some(x => x.t === t));
     if (tip !== "hepsi" && !tipler.includes(tip)) tip = "hepsi";
     const l = v.ogeler.filter(x => tip === "hepsi" || x.t === tip), adet = l.reduce((t, x) => t + (x.a || 1), 0), deger = l.some(x => x.f != null) ? l.reduce((t, x) => t + (x.f || 0) * (x.a || 1), 0) : null;
