@@ -46,11 +46,12 @@ function ciz() {
       <div class="p-ilerleme"><div class="p-ust"><span><b>${v.sahip} / ${v.toplam}</b> kart tamam (%${y.toFixed(1)})</span><span>${v.ogeler.length} eksik${v.eksikDeger != null ? ` • ≈ ${usd(v.eksikDeger)}` : ""}</span></div><div class="bar"><i style="width:${y.toFixed(1)}%"></i></div></div>
       <div class="v-grid">${v.ogeler.map(x => kutu({ ...x, t: "kart" })).join("") || `<div class="v-bos">Bu set tamamlanmış 🎉</div>`}</div>`;
   } else {
+    const istek = v.tur === "istek";
     const tipler = ["kart", "slab", "sealed"].filter(t => v.ogeler.some(x => x.t === t));
     if (tip !== "hepsi" && !tipler.includes(tip)) tip = "hepsi";
     const l = v.ogeler.filter(x => tip === "hepsi" || x.t === tip), adet = l.reduce((t, x) => t + (x.a || 1), 0), deger = l.some(x => x.f != null) ? l.reduce((t, x) => t + (x.f || 0) * (x.a || 1), 0) : null;
-    document.title = `${v.baslik} • koleksiyon`;
-    govde = `<div class="v-bas"><img src="icons/logo.png" alt=""><div><b>${esc(v.baslik)}</b><span>${oyun} ${v.tip === "slab" ? "slab koleksiyonu" : "koleksiyonu"} • ${adet} parça${deger != null ? ` • ≈ ${usd(deger)}` : ""}</span></div></div>
+    document.title = istek ? "Wishlist" : `${v.baslik} • koleksiyon`;
+    govde = `<div class="v-bas"><img src="icons/logo.png" alt=""><div><b>${esc(v.baslik)}</b><span>${istek ? `${oyun} istek listesi 🎁 • ${adet} ürün` : `${oyun} ${v.tip === "slab" ? "slab koleksiyonu" : "koleksiyonu"} • ${adet} parça`}${deger != null ? ` • ≈ ${usd(deger)}` : ""}</span></div></div>
       ${tipler.length > 1 ? `<div class="chip-sira v-chipler"><button class="chip ${tip === "hepsi" ? "aktif" : ""}" data-t="hepsi">Hepsi</button>${tipler.map(t => `<button class="chip ${tip === t ? "aktif" : ""}" data-t="${t}">${TIP[t]}</button>`).join("")}</div>` : ""}
       <div class="v-grid">${l.map(kutu).join("") || `<div class="v-bos">Bu listede ürün yok.</div>`}</div>`;
   }

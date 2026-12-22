@@ -315,6 +315,7 @@ function istekSayfa() {
   const l = istekListe();
   const toplam = l.reduce((t, x) => t + (istekFiyat(x) || 0), 0);
   return `
+    <button class="btn tam paylas-btn" data-paylas-tur="istek" data-paylas-hedef="hepsi">🎁 Wishlist'imi link olarak paylaş</button>
     <div class="para-sec tip-sec">${["kart", "sealed"].map(t => `<button data-filtre="istekTip" data-deger="${t}" class="${istekTipi() === t ? "aktif" : ""}">${t === "kart" ? "🃏 Kart istekleri" : "📦 Kapalı ürün istekleri"}</button>`).join("")}</div>
     ${aracBar("siraIstek", IS)}
     <div class="bolum-bas" style="margin-top:4px"><div><b style="font-size:18px">${l.length} ${istekTipi() === "kart" ? "kart" : "ürün"}</b><div class="soluk">Hepsini almak ≈ ${fP(pv(toplam))}</div></div><button class="btn ana" data-istek-yeni="1">＋ Ekle</button></div>
@@ -644,7 +645,7 @@ async function guncellemeyiZorla() {
   try { const r = await navigator.serviceWorker?.getRegistrations(); for (const x of r || []) await x.unregister(); for (const k of await caches.keys()) if (k !== "hugolizm-resim") await caches.delete(k); } catch {}
   location.reload();
 }
-const SURUM = "v43 • 22 Aralık 2026";
+const SURUM = "v44 • 22 Aralık 2026";
 
 // ---------- ekleme akışı
 $("#fab").addEventListener("click", () => ekleAc());
@@ -1452,6 +1453,13 @@ function paylasimAnlik(p) {
     return { tur: "master", baslik: g?.ad || "Master set", oyun: g?.oyun || "pk", dil: g?.dil || "EN", kur, zaman, sahip: d.sahipSay, toplam: d.toplam, eksikDeger: dg ? d.eksikDeger : null,
       ogeler: eksik.map(x => ({ ad: kartAdKisa(x.u.ad), no: x.u.numara || "", v: x.ad || "", r: K.resim(x.u.id), f: dg ? x.fiyat ?? null : null })) };
   }
+  if (p.tur === "istek") {
+    const ogeler = (V.veri().istekler || []).filter(x => oyunOf(x.urunId) === p.oyun).map(x => {
+      const u = K.urun(x.urunId) || { ad: x.ad, set: "", numara: "" }, f = istekFiyat(x);
+      return { t: x.tip === "sealed" ? "sealed" : "kart", ad: x.tip === "sealed" ? u.ad || x.ad : kartAdKisa(u.ad || x.ad), set: u.setKisa || u.set || "", no: u.numara || "", v: x.varyant ? K.varyantAdi(x.varyant) : "", r: K.resim(x.urunId), a: 1, f: dg ? f ?? null : null };
+    }).sort((a, b) => (b.f || 0) - (a.f || 0));
+    return { tur: "istek", baslik: "Wishlist", oyun: p.oyun, kur, zaman, ogeler };
+  }
   if (p.tur === "portfoy") {
     const pfUy = x => p.hedef === "hepsi" || pfAd(x) === p.hedef, oyunUy = x => oyunOf(x.urunId) === p.oyun, d = V.veri(), ogeler = [];
     for (const k of d.kartlar) {
@@ -1493,7 +1501,7 @@ async function paylasimAc(tur, hedef, tip = null) {
   if (!B.bulutDurum().bagli) return sheetAc(`<h3>🔗 Paylaşım linki</h3><p class="ipucu" style="margin-top:0">Link için uygulamada buluta giriş yapmış olman gerekiyor (Ayarlar > Bulut senkronu).</p>`);
   let p = paylasimlar().find(x => x.tur === tur && x.hedef === hedef && x.oyun === K.oyun() && (x.tip || null) === tip), yeni = false;
   if (!p) { p = { id: rastgeleId(), tur, hedef, oyun: K.oyun(), degerGoster: true, ...(tip ? { tip } : {}) }; yeni = true; }
-  const baslik = tur === "master" ? `${K.grup((V.veri().masterler || []).find(x => x.id === hedef)?.grupId)?.ad || "Master set"} • eksiklerim` : tip === "slab" ? (hedef === "hepsi" ? "Slablarım" : `${hedef} slabları`) : hedef === "hepsi" ? "Koleksiyonum" : `${hedef} portföyü`;
+  const baslik = tur === "istek" ? "Wishlist'im" : tur === "master" ? `${K.grup((V.veri().masterler || []).find(x => x.id === hedef)?.grupId)?.ad || "Master set"} • eksiklerim` : tip === "slab" ? (hedef === "hepsi" ? "Slablarım" : `${hedef} slabları`) : hedef === "hepsi" ? "Koleksiyonum" : `${hedef} portföyü`;
   sheetAc(`<h3>🔗 ${esc(baslik)}</h3><div class="yukleniyor">Link hazırlanıyor…</div>`);
   if (yeni) V.ayarGuncelle({ paylasimlar: [...paylasimlar(), p] });
   try { await paylasimYayinla(true, p.id); }
@@ -1503,7 +1511,7 @@ async function paylasimAc(tur, hedef, tip = null) {
   }
   const link = paylasimLinki(p.id);
   sheetAc(`<h3>🔗 ${esc(baslik)}</h3>
-    <p class="ipucu" style="margin-top:0">${tur === "master" ? "Linki açan bu setteki eksik kartlarını görür." : tip === "slab" ? "Linki açan slablarını (şirket ve notuyla) görür." : "Linki açan bu portföydeki kartları, slabları ve kapalı ürünleri görür."} Alış fiyatların, kârın, notların ve diğer her şey gizli kalır. Değişiklikler linke kendiliğinden yansır.</p>
+    <p class="ipucu" style="margin-top:0">${tur === "istek" ? "Linki açan istediğin kartları ve kapalı ürünleri görür; hediye etmek isteyenler için ideal. Hedef fiyatların ve notların gizli kalır." : tur === "master" ? "Linki açan bu setteki eksik kartlarını görür." : tip === "slab" ? "Linki açan slablarını (şirket ve notuyla) görür." : "Linki açan bu portföydeki kartları, slabları ve kapalı ürünleri görür."} Alış fiyatların, kârın, notların ve diğer her şey gizli kalır. Değişiklikler linke kendiliğinden yansır.</p>
     <label class="kutu-sec"><input type="checkbox" id="pl-deger" ${p.degerGoster !== false ? "checked" : ""}> Piyasa değerlerini göster</label>
     <textarea id="pl-link" rows="2" readonly style="font-size:13px">${esc(link)}</textarea>
     <div class="btn-sira"><button class="btn ana" id="pl-kopya">📋 Kopyala</button>${navigator.share ? `<button class="btn" id="pl-paylas">↗ Paylaş</button>` : ""}<a class="btn" href="${esc(link)}" target="_blank" rel="noopener">👁 Aç</a></div>
@@ -1556,5 +1564,6 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-ozel
     navigator.serviceWorker.addEventListener("controllerchange", () => { if (!yenilendi) { yenilendi = true; location.reload(); } });
   }
 })();
+
 
 
