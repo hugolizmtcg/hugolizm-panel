@@ -538,3 +538,23 @@ body.oyun-op #tara-lbl { display: none !important; }
 .paylas-btn { margin: 4px 0 10px; text-transform: none; letter-spacing: 0; font-size: 14px; border-style: dashed; }
 .kutu-sec { display: flex; align-items: center; gap: 10px; margin: 6px 0 10px; text-transform: none; letter-spacing: 0; font-size: 14px; color: var(--yazi); }
 .kutu-sec input { width: 20px; height: 20px; }
+
+/* ---------- v48: sade ekran ---------- */
+.altnav button { font-size: 12px; }
+.suz { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+.suz-ac { white-space: nowrap; }
+.suz-ac b { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--vurgu); color: #fff; font-size: 12px; }
+.suz-ac i { display: inline-block; font-style: normal; transition: transform .15s; }
+.suz-ac.acik { border-color: #fff; } .suz-ac.acik i { transform: rotate(180deg); }
+.suz-ozet { flex: 1; min-width: 0; font-size: 13px; color: var(--soluk); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.suz-ic { margin: 0 0 12px; padding: 4px 12px 2px; background: var(--kart2); border: 1px solid var(--cizgi); border-radius: 14px; }
+.suz-ic .chip:not(.aktif) { background: #0d0d0d; }
+.ayar-grup { border-bottom: 1px solid var(--cizgi); }
+.ayar-grup summary { display: flex; align-items: center; justify-content: space-between; min-height: 54px; font-size: 17px; font-weight: 700; cursor: pointer; list-style: none; }
+.ayar-grup summary::-webkit-details-marker { display: none; }
+.ayar-grup summary::after { content: "▾"; color: var(--soluk); transition: transform .15s; }
+.ayar-grup[open] summary::after { transform: rotate(180deg); }
+.ayar-grup > div { padding-bottom: 18px; }
+.oyun-sec:not(.acik) button:not(.aktif) { display: none; }
+.oyun-sec:not(.acik) button.aktif { border-color: transparent; background: none; }
+.tip-sec { margin-bottom: 10px; }
