@@ -618,7 +618,7 @@ $("#sayfa").addEventListener("click", e => {
   if (e.target.closest("[data-ayar-kaydet]")) {
     const kurElle = $("#kur-elle").value.trim().replace(",", ".");
     V.ayarGuncelle({ portfoyler: $("#portfoyler").value.split(",").map(x => x.trim()).filter(Boolean), kurElle: kurElle ? Number(kurElle) : null, konumlar: $("#konumlar").value.split(",").map(x => x.trim()).filter(Boolean) });
-    kurYukle(V.veri().ayar.kurElle).then(() => { ciz(); bildir("Ayarlar kaydedildi"); });
+    kurYukle(V.veri().ayar.kurElle).then(() => { vitrinOtoFiyat(true); ciz(); bildir("Ayarlar kaydedildi"); });
   }
   if (e.target.id === "yedek-indir") V.yedekIndir();
   bulutTikla(e.target.id);
@@ -990,7 +990,7 @@ function sealedDetay(id) {
 $("#btn-para").textContent = MOD === "TRY" ? "₺" : "$";
 $("#btn-para").addEventListener("click", () => { MOD = MOD === "TRY" ? "USD" : "TRY"; localStorage.setItem("hugolizm-para", MOD); $("#btn-para").textContent = MOD === "TRY" ? "₺" : "$"; ciz(); bildir(MOD === "TRY" ? "Tutarlar TL gösteriliyor" : "Tutarlar dolar gösteriliyor"); });
 $("#btn-ayar").addEventListener("click", () => { aktifSayfa = "ayarlar"; ciz(); window.scrollTo(0, 0); });
-$("#btn-yenile").addEventListener("click", async () => { localStorage.removeItem("hugolizm-kur"); await kurYukle(V.veri().ayar.kurElle); ciz(); bildir("Kur güncellendi"); });
+$("#btn-yenile").addEventListener("click", async () => { localStorage.removeItem("hugolizm-kur"); await kurYukle(V.veri().ayar.kurElle); vitrinOtoFiyat(true); ciz(); bildir("Kur güncellendi"); });
 
 // ---------- VİTRİN (dükkan modu): basınca uygulamanın geri kalanı kilitlenir, şifreyle açılır
 const VKILIT = "hugolizm-vitrin-kilit";
@@ -1084,9 +1084,9 @@ function vitrinYonetSayfa() {
     <button class="btn ana tam v-ac-btn" data-v-kilitle>🔒 Vitrini aç • müşteri görünümü</button>
     <div class="btn-sira"><button class="btn" data-v-koleksiyon>＋ Koleksiyonumdan</button><button class="btn" data-v-katalog>＋ Katalogdan</button></div>
     <button class="btn tam" data-v-paylas style="margin-top:8px">🔗 ${mg.id === "ana" ? "Vitrin linkini paylaş" : esc(mg.ad) + " linkini paylaş"}${V.veri().ayar.vitrinYayin ? " • yayında" : ""}</button>
-    ${l.length ? `<p class="ipucu" style="margin:14px 2px 10px">Ürüne dokun → fiyatı, notu ya da durumu değiştir.</p>
+    ${l.length ? `<p class="ipucu" style="margin:14px 2px 10px">Ürüne dokun → fiyatı, notu ya da durumu değiştir. ⟳ işaretli fiyatlar piyasayla otomatik değişir.</p>${vitrinBagsiz().length ? `<button class="chip" data-v-bagla style="margin:0 2px 10px">⟳ Sabit fiyatlı ${vitrinBagsiz().length} ürünü otomatiğe bağla</button>` : ""}
     <div class="v-grid">${l.map(x => `<button class="v-urun v-yonet ${x.tip} ${x.durum}" data-v-duzenle="${x.id}"><div class="v-gorsel">${vGorsel(x)}<span class="v-durum-rozet ${x.durum}">${V_DURUM[x.durum]}</span><span class="v-kalem">✎</span></div>
-      <div class="v-bilgi"><b>${esc(kartAdKisa(x.ad || ""))}</b><span>${V_TIP[x.tip]}${x.tip === "slab" && x.slab ? " • " + esc(slabAd(x)) : ""}</span>${x.not ? `<em>${esc(x.not)}</em>` : ""}<div class="v-fiyat">${vFiyat(x)}</div></div></button>`).join("")}</div>`
+      <div class="v-bilgi"><b>${esc(kartAdKisa(x.ad || ""))}</b><span>${V_TIP[x.tip]}${x.tip === "slab" && x.slab ? " • " + esc(slabAd(x)) : ""}</span>${x.not ? `<em>${esc(x.not)}</em>` : ""}<div class="v-fiyat">${vFiyat(x)}</div>${x.carpan > 0 && x.durum !== "satildi" ? `<small class="v-oto">⟳ Piyasa ${carpanYaz(x.carpan)}</small>` : ""}</div></button>`).join("")}</div>`
       : `<div class="bos" style="margin-top:14px">Vitrin boş. Koleksiyonundan ya da katalogdan ürün ekle, fiyatını sen belirle.</div>`}
     <p class="ipucu" style="margin-top:14px">Vitrini açınca uygulamanın geri kalanı kilitlenir. Geri dönmek için sağ alttaki 🔒 ve şifren.</p>`;
 }
@@ -1146,10 +1146,10 @@ function vitrinTaslak(tip, id) {
   if (tip === "kart") {
     const k = V.veri().kartlar.find(x => x.id === id); if (!k) return null; const u = K.urun(k.urunId), sl = slabMi(k);
     return { kayitId: k.id, urunId: k.urunId, tip: sl ? "slab" : "kart", ad: u?.ad || k.ad, set: u?.set || k.set, foto: k.foto || null, slab: sl ? { ...k.slab } : null,
-      oneriUSD: sl ? (k.elleDeger != null && k.elleDeger !== "" ? Number(k.elleDeger) : null) : (k.varyant != null ? K.varyantFiyat(u, k.varyant) : u?.piyasa) };
+      oneriUSD: vitrinPiyasa({ kayitId: k.id, tip: sl ? "slab" : "kart" }) };
   }
   const s = V.veri().sealed.find(x => x.id === id); if (!s) return null; const u = K.urun(s.urunId);
-  return { kayitId: s.id, urunId: s.urunId, tip: "sealed", ad: u?.ad || s.ad, set: u?.set || s.set, foto: s.foto || null, oneriUSD: s.elleDeger != null && s.elleDeger !== "" ? Number(s.elleDeger) : u?.piyasa };
+  return { kayitId: s.id, urunId: s.urunId, tip: "sealed", ad: u?.ad || s.ad, set: u?.set || s.set, foto: s.foto || null, oneriUSD: vitrinPiyasa({ kayitId: s.id, tip: "sealed" }) };
 }
 function vitrineKoy(tip, id) {
   const var_ = mUrunler().find(x => x.kayitId === id && x.durum !== "satildi");
@@ -1158,6 +1158,60 @@ function vitrineKoy(tip, id) {
 }
 // fiyatı piyasa × çarpan olarak yuvarla (TL 50'lik, USD tam ya da 0,5)
 const carpanFiyat = (usd, tlMi) => tlMi ? Math.max(50, Math.round(usd * guncelKur() / 50) * 50) : usd >= 20 ? Math.round(usd) : Math.max(0.5, Math.round(usd * 2) / 2);
+// ---------- otomatik vitrin fiyatı: x.carpan kayıtlıysa fiyat = güncel değer × çarpan
+// güncel değer: koleksiyon kaydı varsa oradaki değer (elle girilen önce), yoksa katalog piyasası; koleksiyonda olmayan slabda x.baz (eBay)
+function vitrinPiyasa(x) {
+  const art = v => (v != null && v !== "" && Number(v) > 0 ? Number(v) : null);
+  if (x.kayitId) {
+    const sd = x.tip === "sealed", k = (sd ? V.veri().sealed : V.veri().kartlar).find(y => y.id === x.kayitId);
+    return k ? art((sd ? sealedHesap(k) : kartHesap(k)).piyasaUSD) : null;
+  }
+  return art(x.tip === "slab" ? x.baz : K.urun(x.urunId)?.piyasa);
+}
+const carpanYaz = c => "×" + String(Math.round(c * 100) / 100).replace(".", ",");
+const otoBaz = new Map(); // ürün → son hesapta kullanılan değer (senkronda cihazlar birbirinin fiyatını ezmesin diye)
+let otoHazir = false; // katalog ve kur yüklenince true
+// tam=true: hepsini baştan hesapla (açılış, kur değişimi). Yoksa sadece değeri değişenler. Rezerve ve satılanlara dokunmaz.
+function vitrinOtoFiyat(tam = false) {
+  if (!otoHazir || !navigator.onLine || /varsayılan/.test(kurBilgi()?.kaynak || "")) return 0;
+  const l = [];
+  for (const x of vitrinler()) {
+    if (!(x.carpan > 0) || x.durum !== "satista") continue;
+    const p = vitrinPiyasa(x); if (!p) continue;
+    const imza = p + "|" + x.carpan + "|" + x.para, ayni = (otoBaz.get(x.id) ?? imza) === imza;
+    otoBaz.set(x.id, imza);
+    if (ayni && !tam) continue;
+    const f = carpanFiyat(p * x.carpan, x.para !== "USD");
+    if (f !== Number(x.fiyat)) l.push([x.id, { fiyat: f }]);
+  }
+  if (l.length) V.vitrinToplu(l);
+  return l.length;
+}
+// çarpanı kayıtlı olmayan (eski) ürünleri otomatik fiyata bağla
+const vitrinBagsiz = () => mUrunler().filter(x => x.durum === "satista" && !(x.carpan > 0) && Number(x.fiyat) > 0 && vitrinPiyasa(x));
+function carpanBaglaForm() {
+  const l = vitrinBagsiz().map(x => { const p = vitrinPiyasa(x), usd = x.para === "USD" ? Number(x.fiyat) : x.fiyat / guncelKur(); const c = Math.max(0.01, Math.round(usd / p * 100) / 100); return { x, p, kendi: c, c, sec: true }; });
+  if (!l.length) return bildir("Bağlanacak ürün yok");
+  sheetAc(`<div class="ks-ust"><h3>⟳ Otomatik fiyata bağla</h3>
+    <p class="ipucu" style="margin-top:0">Seçtiğin ürünlerin fiyatı bundan sonra piyasayla birlikte değişir. Yazan çarpan, bugünkü fiyatından hesaplandı; istersen değiştir.</p>
+    <div class="carpan-sira tek"><span>Hepsine</span><button type="button" class="chip carpan aktif" data-cb="kendi">Kendi oranı</button>${[1.2, 1.3, 1.4, 1.5, 1.6, 1.8, 2].map(m => `<button type="button" class="chip carpan" data-cb="${m}">${carpanYaz(m)}</button>`).join("")}</div></div>
+    <div class="tv-liste" id="cb-liste"></div>
+    <div class="sc-alt"><button class="btn ana" id="cb-kaydet"></button></div>`, kok => {
+    const yeniF = o => carpanFiyat(o.p * o.c, o.x.para !== "USD"), fy = (x, f) => x.para === "USD" ? fUSD(f) : tl0.format(f);
+    const alt = o => `${fy(o.x, o.x.fiyat)} → ${o.c > 0 ? fy(o.x, yeniF(o)) : "?"}`;
+    const say = () => { const n = l.filter(o => o.sec).length; $("#cb-kaydet", kok).disabled = !n; $("#cb-kaydet", kok).textContent = n ? `${n} ürünü bağla` : "Ürün seç"; };
+    const yaz = () => { $("#cb-liste", kok).innerHTML = l.map((o, n) => `<div class="tv-satir"><input type="checkbox" class="cb-kutu" data-cs="${n}" ${o.sec ? "checked" : ""} aria-label="Seç"><div class="v-mini">${vGorsel(o.x)}</div><div class="orta"><b>${esc(o.x.ad || "")}</b><span>Piyasa ${fUSD(o.p)}</span><span data-ca="${n}">${alt(o)}</span></div><input data-cc="${n}" inputmode="decimal" value="${String(o.c).replace(".", ",")}" aria-label="Çarpan"></div>`).join(""); say(); };
+    yaz();
+    kok.querySelectorAll("[data-cb]").forEach(b => b.addEventListener("click", () => { kok.querySelectorAll("[data-cb]").forEach(y => y.classList.toggle("aktif", y === b)); l.forEach(o => o.c = b.dataset.cb === "kendi" ? o.kendi : Number(b.dataset.cb)); yaz(); }));
+    $("#cb-liste", kok).addEventListener("input", e => { const d = e.target.dataset;
+      if (d.cs) { l[d.cs].sec = e.target.checked; say(); }
+      else if (d.cc) { const o = l[d.cc]; o.c = Number(String(e.target.value).replace(",", ".").replace(/^[x×]/i, "")) || 0; $(`[data-ca="${d.cc}"]`, kok).textContent = alt(o); } });
+    $("#cb-kaydet", kok).addEventListener("click", () => {
+      const s = l.filter(o => o.sec); if (s.some(o => !(o.c > 0))) return bildir("Çarpanı eksik ürün var");
+      V.vitrinToplu(s.map(o => [o.x.id, { carpan: o.c, fiyat: yeniF(o) }])); sheetKapat(); ciz(); bildir(`${s.length} ürün otomatik fiyata bağlandı ✓`);
+    });
+  });
+}
 // koleksiyondan çoklu seçilenleri tek seferde vitrine koy
 function topluVitrinForm(anahtarlar) {
   const l = anahtarlar.map(a => { const [t, i] = a.split(":"); return { a, x: vitrinTaslak(t, i) }; }).filter(o => o.x);
@@ -1180,7 +1234,7 @@ function topluVitrinForm(anahtarlar) {
       $("#tv-liste", kok).innerHTML = l.map((o, n) => { const p = o.x.oneriUSD; const v = p ? carpanFiyat(p * carpan, tl) : "";
         return `<div class="tv-satir"><div class="v-mini">${vGorsel(o.x)}</div><div class="orta"><b>${esc(o.x.ad || "")}</b><span>${o.x.tip === "slab" && o.x.slab ? "🏆 " + esc(slabAd(o.x)) + " • " : ""}${esc(o.x.set || "")}</span><span>${p ? "Piyasa " + fUSD(p) : "⚠️ piyasa yok, elle yaz"}</span></div><input data-tv="${n}" inputmode="decimal" value="${String(v).replace(".", ",")}" placeholder="fiyat"></div>`; }).join("");
       const eksik = l.filter(o => !o.x.oneriUSD).length;
-      $("#tv-ozet", kok).textContent = `Piyasa × ${carpan}${tl ? ", 50 TL'ye yuvarlı" : ""}. Fiyatlara dokunup tek tek değiştirebilirsin.${eksik ? ` ⚠️ ${eksik} üründe piyasa yok, elle yaz.` : ""}`;
+      $("#tv-ozet", kok).textContent = `Piyasa × ${carpan}${tl ? ", 50 TL'ye yuvarlı" : ""}. Fiyatlar piyasayla otomatik değişir; elle yazdığın fiyat sabit kalır.${eksik ? ` ⚠️ ${eksik} üründe piyasa yok, elle yaz.` : ""}`;
     };
     yaz();
     const sec = m => { if (!(m > 0)) return; carpan = m; kok.querySelectorAll("[data-carpan]").forEach(b => b.classList.toggle("aktif", Number(b.dataset.carpan) === m)); yaz(); };
@@ -1189,13 +1243,13 @@ function topluVitrinForm(anahtarlar) {
     kok.querySelectorAll('.para-sec[data-para="tv"] [data-p]').forEach(b => b.addEventListener("click", () => setTimeout(yaz, 0)));
     $("#tv-geri", kok).addEventListener("click", () => koleksiyondanSec());
     $("#tv-kaydet", kok).addEventListener("click", () => {
-      const fiyatlar = [...kok.querySelectorAll("[data-tv]")].map(i => sayi(i.value));
+      const girdiler = [...kok.querySelectorAll("[data-tv]")], fiyatlar = girdiler.map(i => sayi(i.value));
       const bos = fiyatlar.filter(f => f == null || isNaN(f) || f <= 0).length;
       if (bos) return bildir(`${bos} üründe fiyat eksik`);
       const para = paraOku(kok, "tv"), not = $("#tv-not", kok).value.trim(), magaza = $("#tv-magaza", kok)?.value || vMagaza;
       const vit = new Set(vitrinler().filter(x => x.durum !== "satildi" && (x.magaza || "ana") === magaza).map(x => x.kayitId));
       let n = 0;
-      l.forEach((o, i) => { if (vit.has(o.x.kayitId)) return; const { oneriUSD, ...temiz } = o.x; V.vitrinEkle({ ...temiz, fiyat: fiyatlar[i], para, not, durum: "satista", magaza }); n++; });
+      l.forEach((o, i) => { if (vit.has(o.x.kayitId)) return; const { oneriUSD, ...temiz } = o.x, oto = oneriUSD && girdiler[i].value === girdiler[i].defaultValue; V.vitrinEkle({ ...temiz, fiyat: fiyatlar[i], para, not, durum: "satista", magaza, carpan: oto ? carpan : null }); n++; });
       ksSecili.clear(); ksF.coklu = false; mSec(magaza);
       sheetKapat(); aktifSayfa = "vitrinYonet"; ciz(); window.scrollTo(0, 0); bildir(`${n} ürün vitrine kondu ✓`);
     });
@@ -1203,16 +1257,16 @@ function topluVitrinForm(anahtarlar) {
 }
 function vitrinForm(id, yeni) {
   const x = id ? vitrinler().find(y => y.id === id) : { para: "TRY", durum: "satista", not: "", fiyat: "", magaza: vMagaza, ...yeni };
-  const oneri = x.oneriUSD ?? (x.tip !== "slab" ? K.urun(x.urunId)?.piyasa : null);
-  const oneriTL = oneri ? Math.round(oneri * guncelKur() / 50) * 50 : null;
+  let oneri = x.oneriUSD ?? vitrinPiyasa(x) ?? (x.tip !== "slab" ? K.urun(x.urunId)?.piyasa : null);
+  const oneriTLf = () => Math.round(oneri * guncelKur() / 50) * 50;
   const slabSec = x.tip === "slab" && !x.kayitId;
   sheetAc(`<h3>${id ? "Vitrin ürününü düzenle" : "⌂ Vitrine koy"}</h3>
     <div class="detay-ust"><div class="v-mini buyuk">${vGorsel(x)}</div><div class="bilgi"><b>${esc(x.ad || "")}</b><span>${esc(x.set || "")}</span><span>${V_TIP[x.tip]}${x.tip === "slab" && x.slab && !slabSec ? " • " + esc(slabAd(x)) : ""}</span></div></div>
     ${slabSec ? `<div class="iki"><div><label>Grading şirketi</label><select id="v-sirket">${SIRKETLER.map(([v, ad]) => `<option value="${v}" ${x.slab?.sirket === v ? "selected" : ""}>${ad}</option>`).join("")}</select></div><div><label>Not</label><select id="v-not-g">${NOTLAR.map(n => `<option ${String(x.slab?.not) === n ? "selected" : ""}>${n}</option>`).join("")}</select></div></div>` : ""}
     <label>Satış fiyatın</label><div class="iki"><input id="v-fiyat" inputmode="decimal" value="${x.fiyat ?? ""}" placeholder="0">${paraSecHtml("vitrin", x.para === "USD" ? "USD" : "TRY")}</div>
-    ${oneriTL ? `<button type="button" class="chip" id="v-oneri" style="margin-top:8px">Piyasa ≈ ${tl0.format(oneriTL)} (${fUSD(oneri)}) • kullan</button>
+    <div id="v-carpan-blok" ${oneri ? "" : "hidden"}><button type="button" class="chip" id="v-oneri" style="margin-top:8px"></button>
     <div class="carpan-sira"><span>Piyasanın</span>${[1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 2].map(m => `<button type="button" class="chip carpan" data-carpan="${m}">×${m}</button>`).join("")}<input id="v-carpan" inputmode="decimal" placeholder="×?" aria-label="Kendi çarpanın"></div>
-    <div class="ipucu" id="v-carpan-not"></div>` : ""}
+    <div class="ipucu" id="v-carpan-not"></div></div>
     ${x.tip === "slab" && x.urunId ? gradedButon(x.urunId, x.slab, "v") : ""}
     <label>Not (müşteri görür)</label><input id="v-not" value="${esc(x.not || "")}" placeholder="örn. NM, pazarlık payı var, kutusu açılmamış">
     ${magazalar().length ? `<label>Mağaza</label><select id="v-magaza">${tumMagazalar().map(m => `<option value="${esc(m.id)}" ${(x.magaza || "ana") === m.id ? "selected" : ""}>${esc(m.ad)}</option>`).join("")}</select>` : ""}
@@ -1222,23 +1276,36 @@ function vitrinForm(id, yeni) {
     paraBagla(kok);
     let durum = x.durum;
     kok.querySelectorAll("#v-durum [data-d]").forEach(b => b.addEventListener("click", () => { durum = b.dataset.d; kok.querySelectorAll("#v-durum [data-d]").forEach(y => y.classList.toggle("aktif", y === b)); }));
-    // piyasa × çarpan: seçili para biriminde yuvarlayıp yaz
-    const carpanUygula = m => {
-      if (!(m > 0)) return;
-      const usd = oneri * m, tlMi = paraOku(kok, "vitrin") === "TRY";
-      const v = tlMi ? Math.round(usd * guncelKur() / 50) * 50 : usd >= 20 ? Math.round(usd) : Math.round(usd * 2) / 2;
-      $("#v-fiyat", kok).value = String(v).replace(".", ",");
-      kok.querySelectorAll("[data-carpan]").forEach(b => b.classList.toggle("aktif", Number(b.dataset.carpan) === m));
-      $("#v-carpan-not", kok).textContent = `Piyasa ${fUSD(oneri)} × ${m} = ${fUSD(usd)} ≈ ${tl0.format(usd * guncelKur())} → ${tlMi ? tl0.format(v) : fUSD(v)} yazıldı`;
+    // çarpan seçilince fiyat otomatik olur; fiyat elle yazılınca sabitlenir
+    let oto = x.carpan > 0 ? Number(x.carpan) : null, baz = x.baz ?? null;
+    const goster = () => {
+      $("#v-carpan-blok", kok).hidden = !oneri;
+      if (oneri) $("#v-oneri", kok).textContent = `Piyasa ≈ ${tl0.format(oneriTLf())} (${fUSD(oneri)}) • kullan`;
+      kok.querySelectorAll("[data-carpan]").forEach(b => b.classList.toggle("aktif", Number(b.dataset.carpan) === oto));
+      $("#v-carpan-not", kok).textContent = oto && oneri ? `⟳ Otomatik: piyasa ${fUSD(oneri)} ${carpanYaz(oto)}. Piyasa ya da koleksiyondaki değer değişince bu fiyat da değişir.` : "Fiyat sabit. Çarpan seçersen piyasayla birlikte otomatik değişir.";
     };
+    const carpanUygula = m => {
+      if (!(m > 0)) { oto = null; return goster(); }
+      oto = m;
+      if (oneri) $("#v-fiyat", kok).value = String(carpanFiyat(oneri * m, paraOku(kok, "vitrin") === "TRY")).replace(".", ",");
+      goster();
+    };
+    const elle = () => { oto = null; $("#v-carpan", kok).value = ""; goster(); };
+    if (oto && ![1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 2].includes(oto)) $("#v-carpan", kok).value = String(oto).replace(".", ",");
+    goster();
     kok.querySelectorAll("[data-carpan]").forEach(b => b.addEventListener("click", () => { $("#v-carpan", kok).value = ""; carpanUygula(Number(b.dataset.carpan)); }));
-    $("#v-carpan", kok)?.addEventListener("input", e => carpanUygula(Number(String(e.target.value).replace(",", ".").replace(/^[x×]/i, ""))));
-    $("#v-oneri", kok)?.addEventListener("click", () => { $("#v-fiyat", kok).value = oneriTL; kok.querySelector('.para-sec[data-para="vitrin"] [data-p="TRY"]')?.click(); });
+    $("#v-carpan", kok).addEventListener("input", e => carpanUygula(Number(String(e.target.value).replace(",", ".").replace(/^[x×]/i, ""))));
+    $("#v-fiyat", kok).addEventListener("input", elle);
+    // graded listesinden fiyat seçildi: koleksiyonda olmayan slabda bu değer çarpanın temeli olur
+    $("#v-fiyat", kok).addEventListener("graded", e => { if (x.kayitId) return elle(); baz = oneri = e.detail; if (oto) carpanUygula(oto); else goster(); });
+    kok.querySelectorAll("#v-sirket, #v-not-g").forEach(s => s.addEventListener("change", () => { baz = oneri = null; elle(); }));
+    kok.querySelectorAll('.para-sec[data-para="vitrin"] [data-p]').forEach(b => b.addEventListener("click", () => setTimeout(() => { if (oto) carpanUygula(oto); }, 0)));
+    $("#v-oneri", kok).addEventListener("click", () => { elle(); $("#v-fiyat", kok).value = oneriTLf(); kok.querySelector('.para-sec[data-para="vitrin"] [data-p="TRY"]')?.click(); });
     $("#v-kaydet", kok).addEventListener("click", () => {
       const f = sayi($("#v-fiyat", kok).value); if (f == null || isNaN(f) || f <= 0) return bildir("Satış fiyatını yaz");
-      const d = { fiyat: f, para: paraOku(kok, "vitrin"), not: $("#v-not", kok).value.trim(), durum, magaza: $("#v-magaza", kok)?.value || x.magaza || "ana" };
+      const d = { fiyat: f, para: paraOku(kok, "vitrin"), not: $("#v-not", kok).value.trim(), durum, magaza: $("#v-magaza", kok)?.value || x.magaza || "ana", carpan: oto, baz };
       if (slabSec) d.slab = { sirket: $("#v-sirket", kok).value, not: $("#v-not-g", kok).value, sertNo: "" };
-      if (id) V.vitrinGuncelle(id, d); else { const { oneriUSD, ...temiz } = x; V.vitrinEkle({ ...temiz, ...d }); }
+      if (id) { otoBaz.set(id, ""); V.vitrinGuncelle(id, d); } else { const { oneriUSD, ...temiz } = x; V.vitrinEkle({ ...temiz, ...d }); }
       sheetKapat(); if (aktifSayfa !== "vitrinYonet") aktifSayfa = "vitrinYonet"; ciz(); bildir(id ? "Güncellendi" : "Vitrine kondu ✓");
     });
     $("#v-sil", kok)?.addEventListener("click", () => { if (confirm("Bu ürün vitrinden kaldırılsın mı? (Koleksiyonundaki kayıt silinmez.)")) { V.vitrinSil(id); sheetKapat(); ciz(); } });
@@ -1305,7 +1372,7 @@ function koleksiyondanSec() {
 }
 // vitrin sayfalarındaki tıklamalar; işlendiyse true
 function vitrinTikla(e) {
-  const t = e.target.closest("[data-vf],[data-vm],[data-v-ac],[data-v-kilit],[data-v-kilitle],[data-v-koleksiyon],[data-v-katalog],[data-v-duzenle],[data-v-yonet],[data-v-pin],[data-v-paylas],[data-v-mekle],[data-v-mduz],[data-v-liste],[data-v-mgir]");
+  const t = e.target.closest("[data-vf],[data-vm],[data-v-ac],[data-v-kilit],[data-v-kilitle],[data-v-koleksiyon],[data-v-katalog],[data-v-duzenle],[data-v-yonet],[data-v-pin],[data-v-paylas],[data-v-mekle],[data-v-mduz],[data-v-liste],[data-v-mgir],[data-v-bagla]");
   if (!t) return false;
   const d = t.dataset;
   if (d.vf) { vFiltre.tip = d.vf; ciz(); }
@@ -1318,6 +1385,7 @@ function vitrinTikla(e) {
   else if ("vKatalog" in d) ekleAc("kart", "", "vitrin");
   else if (d.vDuzenle) vitrinForm(d.vDuzenle);
   else if ("vYonet" in d) { aktifSayfa = "magazaListe"; ciz(); window.scrollTo(0, 0); }
+  else if ("vBagla" in d) carpanBaglaForm();
   else if ("vPin" in d) pinBelirle();
   else if ("vPaylas" in d) vitrinPaylas();
   else if ("vMekle" in d) magazaForm();
@@ -1464,11 +1532,16 @@ async function slabOtoGuncelle(zorla = false) {
   if (!zorla && localStorage.getItem(bugunK) === bugun()) return 0;
   otoCalisiyor = true; let n = 0, hata = 0;
   try {
-    const l = V.veri().kartlar.filter(k => k.slab && k.durum !== "satildi" && oyunOf(k.urunId) === "pk" && /^\d+$/.test(String(k.urunId)) && k.slab.sirket && k.slab.sirket !== "Diğer" && k.degerGecmis?.[k.degerGecmis.length - 1]?.d !== bugun())
+    const vitrinSlab = vitrinler().filter(x => x.tip === "slab" && !x.kayitId && x.carpan > 0 && x.durum === "satista" && x.otoDeger?.d !== bugun()), vs = new Set(vitrinSlab);
+    const l = [...V.veri().kartlar, ...vitrinSlab].filter(k => k.slab && k.durum !== "satildi" && oyunOf(k.urunId) === "pk" && /^\d+$/.test(String(k.urunId)) && k.slab.sirket && k.slab.sirket !== "Diğer" && k.degerGecmis?.[k.degerGecmis.length - 1]?.d !== bugun())
       .sort((a, b) => (a.otoDeger?.d || "").localeCompare(b.otoDeger?.d || "")).slice(0, OTO_SINIR);
     for (const k of l) {
       let r; try { r = await gradedFiyat(k.urunId, dilOf(k.urunId)); } catch (e) { if (++hata >= 3) break; continue; }
       const g = r.liste.find(x => x.sirket === k.slab.sirket && notEsit(x.not, k.slab.not));
+      if (vs.has(k)) { // başka mağazanın slabı: temel değeri yenile, fiyat çarpanla kendiliğinden değişir
+        if (vitrinler().some(x => x.id === k.id)) V.vitrinGuncelle(k.id, { otoDeger: { d: bugun(), ...(g?.fiyat > 0 ? {} : { yok: true }) }, ...(g?.fiyat > 0 ? { baz: Math.round(g.fiyat * 100) / 100 } : {}) });
+        continue;
+      }
       const guncel = V.veri().kartlar.find(x => x.id === k.id);
       if (!guncel) continue;
       if (!g || !(g.fiyat > 0)) { V.kartGuncelle(k.id, { otoDeger: { d: bugun(), yok: true } }); continue; }
@@ -1502,7 +1575,7 @@ document.getElementById("sheet").addEventListener("click", e => {
   const g = e.target.closest("[data-gf]"); if (!g) return;
   const kok = g.closest("#sheet"), f = Number(g.dataset.gf);
   kok.querySelectorAll(".graded-sat").forEach(x => x.classList.toggle("secili", x === g));
-  if (kok.querySelector("#v-fiyat")) { kok.querySelector("#v-fiyat").value = Math.round(f * guncelKur() / 50) * 50; kok.querySelector('.para-sec[data-para="vitrin"] [data-p="TRY"]')?.click(); }
+  if (kok.querySelector("#v-fiyat")) { kok.querySelector("#v-fiyat").value = Math.round(f * guncelKur() / 50) * 50; kok.querySelector('.para-sec[data-para="vitrin"] [data-p="TRY"]')?.click(); kok.querySelector("#v-fiyat").dispatchEvent(new CustomEvent("graded", { detail: f })); }
   const hedef = kok.querySelector("#f-elle") || kok.querySelector("#d-deger"); if (hedef) hedef.value = String(Math.round(f * 100) / 100);
   const sir = { PSA: "PSA", CGC: "CGC", BGS: "BGS", SGC: "SGC", ACE: "ACE", TAG: "TAG" }[g.dataset.gs];
   for (const [s1, s2] of [["#f-sirket", "#f-not-g"], ["#v-sirket", "#v-not-g"]]) {
@@ -1631,7 +1704,7 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-ozel
 
 // ---------- başlat
 (async function () {
-  V.yukle(); K.ozelYukle(V.veri().ozelUrunler); oyunUygula(localStorage.getItem("hugolizm-oyun") || "pk"); V.degisince(() => { K.ozelYukle(V.veri().ozelUrunler); B.bulutaYaz(V.veri()); paylasimYayinla(); vitrinYayinla().catch(e => console.warn("vitrin yayını", e)); });
+  V.yukle(); K.ozelYukle(V.veri().ozelUrunler); oyunUygula(localStorage.getItem("hugolizm-oyun") || "pk"); V.degisince(() => { K.ozelYukle(V.veri().ozelUrunler); if (vitrinOtoFiyat()) return; /* fiyat değiştiyse kayıt bu dinleyiciyi yeniden çağırdı */ B.bulutaYaz(V.veri()); paylasimYayinla(); vitrinYayinla().catch(e => console.warn("vitrin yayını", e)); });
   document.body.classList.toggle("vitrin-modu", vitrinKilit);
   B.durumDegisince(() => { if (aktifSayfa === "ayarlar") ciz(); });
   try { if (await B.bulutBaslat()) await senkronBasla(); } catch (er) { console.warn("bulut", er); }
@@ -1639,7 +1712,9 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-ozel
   await Promise.all([kurYukle(V.veri().ayar.kurElle), K.katalogYukle()]);
   for (const k of V.veri().kartlar) { const m = !k.slab && /^(PSA|CGC|BGS) (\d+(?:\.5)?)$/.exec(k.kondisyon || ""); if (m) V.kartGuncelle(k.id, { slab: { sirket: m[1], not: m[2], sertNo: "" }, degerGecmis: k.elleDeger != null && k.elleDeger !== "" ? [{ d: bugun(), v: Number(k.elleDeger) }] : [] }); }
   kisaAta();
-  ciz();
+  otoHazir = true;
+  const otoN = vitrinOtoFiyat(true);
+  ciz(); if (otoN && !vitrinKilit) bildir(`Vitrinde ${otoN} fiyat güncellendi ✓`);
   vitrinYayinla().catch(() => { });
   setTimeout(() => slabOtoGuncelle().catch(e => console.warn("slab oto", e)), 4000);
   setTimeout(() => paylasimYayinla(), 2500);

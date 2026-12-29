@@ -558,3 +558,7 @@ body.oyun-op #tara-lbl { display: none !important; }
 .oyun-sec:not(.acik) button:not(.aktif) { display: none; }
 .oyun-sec:not(.acik) button.aktif { border-color: transparent; background: none; }
 .tip-sec { margin-bottom: 10px; }
+
+.v-oto { display: block; margin-top: 3px; font-size: 11px; color: var(--soluk); }
+.tv-satir .cb-kutu { width: 20px; height: 20px; flex: none; }
+.tv-satir input[data-cc] { width: 64px; text-align: center; }

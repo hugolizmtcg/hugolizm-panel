@@ -44,6 +44,7 @@ export function istekSil(id) { durum.istekler = sil("istekler", id); kaydet(); }
 // Vitrin (dükkan): { id, kayitId?, urunId?, tip: "kart"|"slab"|"sealed", ad, set, foto?, slab?, fiyat, para: "TRY"|"USD", durum: "satista"|"rezerve"|"satildi", not }
 export function vitrinEkle(x) { const t = simdi(); const y = { id: yeniId(), olusturma: t, g: t, durum: "satista", ...x }; durum.vitrin.unshift(y); kaydet(); return y; }
 export function vitrinGuncelle(id, d) { const x = durum.vitrin.find(y => y.id === id); Object.assign(x, d, { g: simdi() }); kaydet(); }
+export function vitrinToplu(l) { const t = simdi(); for (const [id, d] of l) { const x = durum.vitrin.find(y => y.id === id); if (x) Object.assign(x, d, { g: t }); } kaydet(); }
 export function vitrinSil(id) { durum.vitrin = sil("vitrin", id); kaydet(); }
 // Vitrin mağazaları (ana mağaza "ana" = hugolizm.tcg, listede tutulmaz): { id, ad, aciklama, iletisim }
 export function ozelUrunEkle(x) { const t = simdi(); const y = { id: "oz-" + yeniId(), olusturma: t, g: t, ...x }; durum.ozelUrunler.push(y); kaydet(); return y; }
